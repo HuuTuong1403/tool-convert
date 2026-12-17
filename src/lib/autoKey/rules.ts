@@ -222,9 +222,18 @@ const labelLayer: Layer = {
       const remainderStart = from + lead[0].length + (remainder.length - remainder.trimStart().length);
       const label = remainder.trim();
       if (label) {
-        // Nhãn kế tiếp bắt đầu ở ranh giới span (hoặc là nhãn đã biết) thì chỗ trống rỗng hợp lệ.
-        const valid = Boolean(lead[2]) || segmentStarts.has(remainderStart) || isKnownLabel(label, ctx);
+        // Nhãn kế tiếp phải bắt đầu đúng ở ranh giới span và là span cuối của vùng
+        // (nếu có ranh giới span nằm giữa vùng thì phần đầu là giá trị đã có), hoặc là nhãn đã biết.
+        const inner = [...segmentStarts].filter((s) => s > remainderStart && s < next);
+        const startsAtBoundary = segmentStarts.has(remainderStart) && inner.length === 0;
+        const known = isKnownLabel(label, ctx);
+        const valid = Boolean(lead[2]) || startsAtBoundary || known;
         if (pending && valid) emit(resolveLabel(pending.label, ctx, out), slotOf(pending.colon, from, lead));
+        // Nhãn thật là span cuối của vùng khi phần đầu là giá trị nằm trong span riêng.
+        if (!known && inner.length > 0) {
+          pending = { label: text.slice(inner[inner.length - 1], next).trim(), colon: next };
+          continue;
+        }
       }
       pending = { label, colon: next };
     }

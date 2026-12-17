@@ -22,6 +22,8 @@ describe("runRules: nhãn + chỗ trống", () => {
     expect(k(doc(["Ông/Bà:", "Quốc tịch: Việt Nam"]))).toEqual(["Emp_Name"]);
     expect(k(doc(["Giới tính: Nam"]))).toEqual([]);
     expect(k(doc(["Họ tên: Nguyễn Văn A Ngày sinh: "]))).toEqual([]);
+    // Giá trị nằm trong span riêng: Họ tên đã có giá trị, chỉ Ngày sinh được gắn.
+    expect(k(doc(["Họ tên:", "Nguyễn Văn A", "Ngày sinh:"]))).toEqual(["Emp_Birthday"]);
   });
 
   it("Số chỉ trong 10 dòng đầu", () => {
