@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { modifyHtml } from "@/lib/modifyHtml";
 import { formatHtml } from "@/lib/formatHtml";
+import { processHtml } from "@/lib/autoKey/pipeline";
 
 export async function POST(request: NextRequest) {
   try {
-    const { htmlContent } = await request.json();
+    const { htmlContent, isAppendix, formatOnly } = await request.json();
 
     if (!htmlContent || typeof htmlContent !== "string") {
       return NextResponse.json(
@@ -13,11 +13,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const formattedHtml = formatHtml(modifyHtml(htmlContent));
+    // formatOnly: chỉ format lại HTML (dùng cho HTML lấy từ preview), không chạy modifyHtml/autoKey
+    if (formatOnly === true) {
+      return NextResponse.json({ htmlContent: formatHtml(htmlContent) });
+    }
+
+    const { htmlContent: formattedHtml, autoKeyReport } = await processHtml(
+      htmlContent,
+      { isAppendix: isAppendix === true }
+    );
 
     return NextResponse.json({
       message: "HTML formatted successfully",
       htmlContent: formattedHtml,
+      autoKeyReport,
     });
   } catch (error) {
     console.error("Format HTML error:", error);

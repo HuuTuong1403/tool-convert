@@ -11,12 +11,11 @@ import {
   FileApi,
   UploadFileRequest,
 } from "groupdocs-conversion-cloud";
-import { modifyHtml } from "@/lib/modifyHtml";
-import { formatHtml } from "@/lib/formatHtml";
+import { processHtml } from "@/lib/autoKey/pipeline";
 
 export async function POST(request: NextRequest) {
   try {
-    const { filename } = await request.json();
+    const { filename, isAppendix } = await request.json();
 
     if (!filename) {
       return NextResponse.json(
@@ -102,10 +101,15 @@ export async function POST(request: NextRequest) {
       console.warn("Failed to cleanup cloud files:", error);
     }
 
+    const processed = await processHtml(htmlContent, {
+      isAppendix: isAppendix === true,
+    });
+
     return NextResponse.json({
       message: "Conversion successful",
       outputFilename,
-      htmlContent: formatHtml(modifyHtml(htmlContent)),
+      htmlContent: processed.htmlContent,
+      autoKeyReport: processed.autoKeyReport,
       inputFilename: filename,
     });
   } catch (error) {
