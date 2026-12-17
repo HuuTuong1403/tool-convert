@@ -8,7 +8,10 @@ const codesByCompany = Object.fromEntries(
 ) as Record<Company, Set<string>>;
 
 // Từ thừa trong tên phụ cấp (dùng chung cho synonyms và findKeyByStrippedName)
-export const ALLOWANCE_NOISE = /\b(tien|phu cap|ho tro)\b/g;
+export const ALLOWANCE_NOISE = /\b(tien|phu cap|ho tro)\b/;
+
+// Bản global để thay mọi từ thừa (ALLOWANCE_NOISE không có cờ /g để tránh lastIndex dùng chung)
+export const stripAllowanceNoise = (s: string) => s.replace(new RegExp(ALLOWANCE_NOISE.source, "g"), " ");
 
 // Danh sách key chuẩn được phép thêm hậu tố _New (§4.6)
 const NEW_SUFFIX_EXACT = new Set([
@@ -114,14 +117,17 @@ export function findKeyByName(name: string, company: Company): string | null {
   return null;
 }
 
-const stripNoise = (s: string) => squash(s.replace(ALLOWANCE_NOISE, " "));
+const stripNoise = (s: string) => squash(stripAllowanceNoise(s));
 
 // Khớp nhãn phụ cấp với tên key sau khi bỏ từ thừa ("Phụ cấp", "Tiền", "Hỗ trợ").
 // `keys` chỉ để test inject bộ key giả.
 export function findKeyByStrippedName(label: string, company: Company, keys?: TemplateKey[]): string | null {
   const n = stripNoise(normalize(label));
   if (!n) return null;
-  const entries = keys ? buildEntries(keys) : entriesOf(company);
+  // Bộ key thật: chỉ xét phụ cấp hợp đồng (Insal_Contract_Value_*), không lấy nhóm bảo hiểm...
+  const entries = keys
+    ? buildEntries(keys)
+    : entriesOf(company).filter((e) => e.code.startsWith(NEW_SUFFIX_PREFIX));
   const hits = entries.filter((e) => stripNoise(e.exact) === n);
   return hits.length === 1 ? hits[0].code : null;
 }

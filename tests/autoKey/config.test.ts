@@ -57,6 +57,13 @@ describe("config", () => {
     expect(findKeyByStrippedName("xe", "spiral", keys)).toBeNull();
     expect(findKeyByStrippedName("xe", "spiral", [keys[0]])).toBe("A");
   });
+  it("findKeyByStrippedName chỉ xét key Insal_Contract_Value_* của công ty (I-1)", () => {
+    const acacyPc = findKeyByStrippedName("Phụ cấp chức vụ", "acacy");
+    expect(acacyPc ?? "").not.toMatch(/^Insal_Insurance_/);
+    expect(findKeyByStrippedName("Các khoản bổ sung", "acacy") ?? "").not.toMatch(/^Insal_Insurance_/);
+    expect(findKeyByStrippedName("Các khoản bổ sung", "spiral") ?? "").not.toMatch(/^Insal_Insurance_/);
+    expect(findKeyByStrippedName("Phụ cấp chức vụ", "spiral")).toBe("Insal_Contract_Value_20");
+  });
   it("isValidKey", () => {
     expect(isValidKey("Insal_Contract_Value_2_New", "acacy")).toBe(true);
     expect(isValidKey("Insal_Date_New", "acacy")).toBe(true);

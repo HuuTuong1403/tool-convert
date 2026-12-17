@@ -81,6 +81,20 @@ export function readFontSizePt(el: HTMLElement): number {
   return Math.round(pxToPt(px) * 2) / 2;
 }
 
+// Tăng/giảm cỡ chữ của từng phần tử theo cỡ riêng (±delta pt, clamp). Trả false khi
+// không có đích hoặc không phần tử nào đổi (đã ở giới hạn) để nút giữ-lặp dừng lại.
+export function stepFontSizes(targets: HTMLElement[], delta: number): boolean {
+  let changed = false;
+  for (const el of targets) {
+    const current = readFontSizePt(el);
+    const next = clampFontSizePt(current + delta);
+    if (next === null || next === current) continue;
+    el.style.fontSize = `${next}pt`;
+    changed = true;
+  }
+  return changed;
+}
+
 // Các phần tử cần đổi cỡ chữ: mọi span có chữ trong vùng chọn, hoặc span chứa con trỏ
 export function getFontSizeTargets(
   range: Range,

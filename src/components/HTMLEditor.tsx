@@ -43,6 +43,7 @@ import {
   clampFontSizePt,
   getFontSizeTargets,
   readFontSizePt,
+  stepFontSizes,
   findTargetElement,
   findTemplateSpan,
   fitWidthPt,
@@ -983,24 +984,23 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     if (applyFontSize(pt)) setFontSize(pt.toString());
   }, [fontSize, applyFontSize]);
 
-  // Tăng/giảm 0.5pt dựa trên cỡ chữ của phần tử đích đầu tiên
+  // Tăng/giảm 0.5pt cho từng phần tử đích theo cỡ riêng; ô số lấy theo đích đầu tiên
   const handleFontSizeStep = useCallback(
     (direction: "increase" | "decrease"): boolean => {
       const root = previewRef.current;
       const range = getActiveRange();
       if (!root || !range) return false;
 
-      const first = getFontSizeTargets(range, root)[0];
-      if (!first) return false;
+      const targets = getFontSizeTargets(range, root);
+      if (!targets.length) return false;
 
-      const next = clampFontSizePt(
-        readFontSizePt(first) + (direction === "increase" ? 0.5 : -0.5),
-      );
-      if (next === null || !applyFontSize(next)) return false;
-      setFontSize(next.toString());
-      return true;
+      const saved = range.cloneRange();
+      const changed = stepFontSizes(targets, direction === "increase" ? 0.5 : -0.5);
+      applyRange(saved);
+      setFontSize(readFontSizePt(targets[0]).toString());
+      return changed;
     },
-    [getActiveRange, applyFontSize],
+    [getActiveRange, applyRange],
   );
 
   const handleHtmlInputSave = useCallback(() => {

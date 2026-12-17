@@ -1,5 +1,5 @@
 import type { Line, Replacement, RulesConfig } from "@/lib/autoKey/types";
-import { ALLOWANCE_NOISE, findKeyByName, findKeyByStrippedName, rulesConfig } from "@/lib/autoKey/config";
+import { findKeyByName, findKeyByStrippedName, rulesConfig, stripAllowanceNoise } from "@/lib/autoKey/config";
 import { takenRanges } from "@/lib/autoKey/lines";
 import { normalize } from "@/lib/autoKey/normalize";
 import type { Company } from "@/lib/keyTemplate";
@@ -344,7 +344,7 @@ const dateLayer: Layer = {
 function resolveAllowance(rawName: string, config: RulesConfig, company: Company): string | null {
   const n = normalize(rawName);
   if (/,|;|\bva\b|\//.test(n)) return null; // nhiều phụ cấp
-  const name = n.replace(ALLOWANCE_NOISE, " ").replace(/\s+/g, " ").trim();
+  const name = stripAllowanceNoise(n).replace(/\s+/g, " ").trim();
   const synonym = config.allowanceSynonyms[company]?.[name];
   if (synonym) return findKeyByName(synonym, company);
   return findKeyByStrippedName(name, company);

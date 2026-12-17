@@ -5,6 +5,7 @@ import {
   fitWidthPt,
   getFontSizeTargets,
   readFontSizePt,
+  stepFontSizes,
   deleteAcrossSpans,
   deleteSelectionAcrossSpans,
   mergeSpanTexts,
@@ -185,5 +186,40 @@ describe("fitWidthPt", () => {
     expect(fitWidthPt(400, "300px")).toBe(302);
     expect(fitWidthPt(400, "500px")).toBeNull();
     expect(fitWidthPt(400, "auto")).toBe(302);
+  });
+});
+
+describe("stepFontSizes", () => {
+  const mk = (sizes: string[]) =>
+    sizes.map((sz) => {
+      const el = document.createElement("span");
+      el.style.fontSize = sz;
+      return el;
+    });
+
+  it("mỗi phần tử tự cộng/trừ 0.5pt theo cỡ riêng", () => {
+    const els = mk(["16pt", "13pt"]);
+    expect(stepFontSizes(els, 0.5)).toBe(true);
+    expect(els.map((e) => e.style.fontSize)).toEqual(["16.5pt", "13.5pt"]);
+    expect(stepFontSizes(els, -0.5)).toBe(true);
+    expect(els.map((e) => e.style.fontSize)).toEqual(["16pt", "13pt"]);
+  });
+
+  it("trả false khi không có đích", () => {
+    expect(stepFontSizes([], 0.5)).toBe(false);
+  });
+
+  it("trả false khi mọi phần tử đã ở giới hạn clamp", () => {
+    const els = mk(["72pt", "72pt"]);
+    expect(stepFontSizes(els, 0.5)).toBe(false);
+    expect(els.map((e) => e.style.fontSize)).toEqual(["72pt", "72pt"]);
+    const low = mk(["4pt"]);
+    expect(stepFontSizes(low, -0.5)).toBe(false);
+  });
+
+  it("vẫn trả true khi chỉ một phần tử đổi được", () => {
+    const els = mk(["72pt", "20pt"]);
+    expect(stepFontSizes(els, 0.5)).toBe(true);
+    expect(els.map((e) => e.style.fontSize)).toEqual(["72pt", "20.5pt"]);
   });
 });

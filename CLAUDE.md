@@ -14,8 +14,8 @@ Hướng dẫn cho Claude Code khi làm việc trong repo này.
 Luồng chính:
 
 1. **Upload**: `POST /api/upload` lưu file vào `uploads/` với tên dạng `<timestamp>-<tên gốc>`.
-2. **Convert**: `POST /api/convert` đẩy file lên GroupDocs Conversion Cloud, convert sang HTML, tải kết quả về, lưu một bản trong `uploads/`, xoá file trên cloud, rồi chạy `processHtml` (`modifyHtml` → `autoKey` → `formatHtml`; `autoKey` lỗi thì quay về HTML của `modifyHtml`). Body nhận thêm `isAppendix`.
-3. **Nhập HTML trực tiếp** (luồng thay thế): `POST /api/format-html` chạy `processHtml` trên HTML người dùng dán vào (cũng nhận `isAppendix`). Với `{ formatOnly: true }` route chỉ chạy `formatHtml`, dùng cho HTML lấy từ preview khi tải xuống / copy.
+2. **Convert**: `POST /api/convert` đẩy file lên GroupDocs Conversion Cloud, convert sang HTML, tải kết quả về, lưu một bản trong `uploads/`, xoá file trên cloud, rồi chạy `processHtml` (`modifyHtml` → `autoKey` → `formatHtml`; `autoKey` lỗi thì quay về HTML của `modifyHtml`). Body nhận thêm `isAppendix` và `company` (`"acacy"` | `"spiral"`, bắt buộc).
+3. **Nhập HTML trực tiếp** (luồng thay thế): `POST /api/format-html` chạy `processHtml` trên HTML người dùng dán vào (cũng nhận `isAppendix` và `company` bắt buộc). Với `{ formatOnly: true }` route chỉ chạy `formatHtml`, dùng cho HTML lấy từ preview khi tải xuống / copy.
 4. **Chỉnh sửa**: `HTMLEditor` cho phép xem preview / source, sửa trực tiếp trên preview (contentEditable), căn chỉnh vị trí, kích thước, border, merge span, chèn key template bằng chuột phải, rồi tải xuống hoặc copy HTML.
 
 Tech stack:
@@ -85,10 +85,10 @@ src/
 │   └── api/                    # Route handlers (server, Node runtime)
 │       ├── upload/route.ts     # Nhận FormData, lưu vào uploads/
 │       ├── convert/route.ts    # GroupDocs Cloud: upload → convert → download → processHtml
-│       └── format-html/route.ts# processHtml cho HTML nhập tay (isAppendix); formatOnly chỉ format
+│       └── format-html/route.ts# processHtml cho HTML nhập tay (isAppendix); company bắt buộc (trừ formatOnly); formatOnly chỉ format
 ├── components/                 # Feature components (đều là client components)
 │   ├── FileUpload.tsx          # Drag & drop / chọn file .doc(x), gọi /api/upload
-│   ├── ConversionHandler.tsx   # Nút convert, gọi /api/convert
+│   ├── ConversionHandler.tsx   # Nút convert, gọi /api/convert (gửi kèm company)
 │   ├── HTMLEditor.tsx          # Editor chính (~1600 dòng): preview/source, sửa trực tiếp,
 │   │                           #   toolbar căn chỉnh, kích thước, border, merge span, chèn key
 │   ├── CompanySelect.tsx       # Chọn công ty (acacy | spiral), bắt buộc trước khi convert
