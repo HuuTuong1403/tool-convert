@@ -48,8 +48,53 @@ describe("aiSuggest", () => {
   it("truyền đúng tham số gọi API", async () => {
     const call = ok({ suggestions: [] }) as any;
     await aiSuggest(blanks, "acacy", { env, client: call });
-    expect(call.messages.parse.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 4000, output_config: { effort: "low" } });
+    expect(call.messages.parse.mock.calls[0][0]).toMatchObject({
+      model: "claude-haiku-5-5",
+      max_tokens: 4000,
+      thinking: { type: "disabled" },
+      output_config: { effort: "low" },
+    });
     expect(call.messages.parse.mock.calls[0][1]).toMatchObject({ timeout: 30_000, maxRetries: 1 });
+  });
+});
+
+describe("aiSuggest chia nhóm", () => {
+  const many: Blank[] = Array.from({ length: 91 }, (_, i) => ({
+    id: `b${i}`, lineIndex: i, start: 0, end: 3, original: "...", context: "Dân tộc: ...",
+  }));
+  const echo = () =>
+    vi.fn().mockImplementation(async (p: any) => ({
+      stop_reason: "end_turn",
+      parsed_output: { suggestions: JSON.parse(p.messages[0].content).map((b: any) => ({ id: b.id, key: "Emp_Birthplace" })) },
+    }));
+
+  it("chia tối đa 30 chỗ trống mỗi lần gọi và gộp kết quả", async () => {
+    const parse = echo();
+    const r = await aiSuggest(many, "acacy", { env, client: { messages: { parse } } as any });
+    expect(parse).toHaveBeenCalledTimes(4);
+    for (const c of parse.mock.calls) expect(JSON.parse(c[0].messages[0].content).length).toBeLessThanOrEqual(30);
+    expect(r.status).toBe("ok");
+    expect(r.keys.size).toBe(91);
+  });
+
+  it("một nhóm lỗi (vd. JSON bị cắt) thì các nhóm khác vẫn giữ key", async () => {
+    const ok2 = echo();
+    const parse = vi.fn().mockImplementation(async (p: any) => {
+      if (JSON.parse(p.messages[0].content)[0].id === "b30") throw new Error("Failed to parse structured output");
+      return ok2(p);
+    });
+    const r = await aiSuggest(many, "acacy", { env, client: { messages: { parse } } as any });
+    expect(r.status).toBe("ok");
+    expect(r.keys.size).toBe(61);
+    expect(r.keys.has("b30")).toBe(false);
+  });
+
+  it("mọi nhóm lỗi thì skipped kèm lý do", async () => {
+    const parse = vi.fn().mockRejectedValue(new Error("Failed to parse structured output"));
+    const r = await aiSuggest(many, "acacy", { env, client: { messages: { parse } } as any });
+    expect(r.status).toBe("skipped");
+    expect(r.reason).toMatch(/Failed to parse/);
+    expect(r.keys.size).toBe(0);
   });
 });
 
