@@ -1,4 +1,3 @@
-import rawKeys from "../../key_template.json";
 import acacyKeys from "../../keys/acacy.json";
 import spiralKeys from "../../keys/spiral.json";
 
@@ -27,6 +26,3 @@ const KEYS_BY_COMPANY: Record<Company, TemplateKey[]> = {
 export function getTemplateKeys(company: Company): TemplateKey[] {
   return KEYS_BY_COMPANY[company];
 }
-
-// Tạm giữ cho code cũ, sẽ bỏ ở Task 4
-export const templateKeys = rawKeys as TemplateKey[];

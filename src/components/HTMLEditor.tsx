@@ -53,12 +53,14 @@ import {
 import { AutoKeyBar } from "@/components/AutoKeyBar";
 import { stripAutoKeyMarks } from "@/lib/autoKey/strip";
 import type { AutoKeyReport } from "@/lib/autoKey/types";
+import type { Company } from "@/lib/keyTemplate";
 
 interface HTMLEditorProps {
   htmlData: {
     htmlContent: string;
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
+    company?: Company | null;
   } | null;
   onDelete: () => void;
   onSave: (newContent: string) => void;
@@ -85,6 +87,10 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
   const [borderWidth, setBorderWidth] = useState("1");
   const [showHtmlInput, setShowHtmlInput] = useState(false);
   const [keyMenu, setKeyMenu] = useState<{ x: number; y: number } | null>(null);
+  // Công ty dùng cho menu key: lấy từ lúc convert, không theo ô chọn hiện tại ở trang
+  const [menuCompany, setMenuCompany] = useState<Company | null>(
+    htmlData?.company ?? null
+  );
   const [htmlInput, setHtmlInput] = useState("");
   const [debouncedHtmlInput, setDebouncedHtmlInput] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -98,6 +104,12 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     outputFilename: "",
   };
   const currentContent = isEditing ? editedContent : htmlContent;
+
+  // Có kết quả convert mới (công ty khác) thì đồng bộ lại công ty của menu
+  const dataCompany = htmlData?.company ?? null;
+  useEffect(() => {
+    setMenuCompany(dataCompany);
+  }, [dataCompany, outputFilename]);
 
   // Đồng bộ nội dung vào preview bằng tay thay vì dangerouslySetInnerHTML.
   // React 19 so sánh prop dangerouslySetInnerHTML theo reference nên mọi
@@ -1633,6 +1645,8 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
               <KeyContextMenu
                 x={keyMenu.x}
                 y={keyMenu.y}
+                company={menuCompany}
+                onCompanyChange={setMenuCompany}
                 onSelect={handleInsertKey}
                 onClose={() => setKeyMenu(null)}
               />

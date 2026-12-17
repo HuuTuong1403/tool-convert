@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FileText, Download, Eye, EyeOff } from "lucide-react";
 import type { AutoKeyReport } from "@/lib/autoKey/types";
+import type { Company } from "@/lib/keyTemplate";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,10 +16,12 @@ import {
 interface ConversionHandlerProps {
   uploadedFile: { filename: string; originalName: string } | null;
   isAppendix?: boolean;
+  company: Company | null;
   onConversionSuccess: (data: {
     htmlContent: string;
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
+    company: Company;
   }) => void;
   onConversionError: (error: string) => void;
 }
@@ -26,13 +29,14 @@ interface ConversionHandlerProps {
 export function ConversionHandler({
   uploadedFile,
   isAppendix = false,
+  company,
   onConversionSuccess,
   onConversionError,
 }: ConversionHandlerProps) {
   const [isConverting, setIsConverting] = useState(false);
 
   const handleConvert = async () => {
-    if (!uploadedFile) return;
+    if (!uploadedFile || !company) return;
 
     setIsConverting(true);
     try {
@@ -41,13 +45,17 @@ export function ConversionHandler({
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ filename: uploadedFile.filename, isAppendix }),
+        body: JSON.stringify({
+          filename: uploadedFile.filename,
+          isAppendix,
+          company,
+        }),
       });
 
       const data = await response.json();
 
       if (response.ok) {
-        onConversionSuccess(data);
+        onConversionSuccess({ ...data, company });
       } else {
         onConversionError(data.error || "Conversion failed");
       }
@@ -82,7 +90,7 @@ export function ConversionHandler({
           <div className="text-center">
             <Button
               onClick={handleConvert}
-              disabled={isConverting}
+              disabled={isConverting || !company}
               size="lg"
               className="w-full"
             >
@@ -99,6 +107,12 @@ export function ConversionHandler({
               )}
             </Button>
           </div>
+
+          {!company && (
+            <div className="text-sm text-amber-600 text-center">
+              Vui lòng chọn công ty trước khi chuyển đổi
+            </div>
+          )}
 
           <div className="text-sm text-gray-500 text-center">
             Quá trình chuyển đổi có thể mất vài giây tùy thuộc vào kích thước
