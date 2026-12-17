@@ -75,6 +75,8 @@ npm run dev
 
 ### Bước 2: Chuyển đổi sang HTML
 
+- Chọn **công ty** (Acacy hoặc Spiral). Bước này bắt buộc, không có mặc định; mỗi công ty dùng bộ key template riêng
+- Tick "Phụ lục" nếu file là phụ lục
 - Click nút "Chuyển đổi sang HTML"
 - Quá trình chuyển đổi sử dụng GroupDocs.Conversion API
 - Thời gian chuyển đổi phụ thuộc vào kích thước file
@@ -124,8 +126,16 @@ Upload file DOCX lên server
 
 Chuyển đổi DOCX sang HTML
 
-- **Body**: `{ filename }`
+- **Body**: `{ filename, company, isAppendix? }` (`company`: `acacy` | `spiral`, bắt buộc, thiếu thì trả 400)
 - **Response**: `{ htmlContent, outputFilename }`
+
+## Cập nhật bộ key template
+
+Key theo công ty nằm ở `keys/acacy.json` và `keys/spiral.json`, sinh từ `Key_Acacy.xlsx` / `Key_Spiral.xlsx`. Để cập nhật: sửa file Excel rồi chạy
+
+```bash
+npm run keys:build
+```
 
 ## Dependencies chính
 
