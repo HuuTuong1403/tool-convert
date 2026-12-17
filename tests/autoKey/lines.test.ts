@@ -34,4 +34,14 @@ describe("extractLines", () => {
     expect(segmentAt(line, 7)).toBeUndefined();
     expect(takenRanges(line)).toEqual([[5, 13]]);
   });
+
+  it("awdiv lồng nhau: mỗi TextNode chỉ thuộc đúng một dòng (awdiv gần nhất)", () => {
+    const root = parse(
+      `<div class="awdiv awpage"><div class="awdiv"><span>Số: </span><div class="awdiv"><span>{{A}}</span></div><span>hết</span></div></div>`,
+    );
+    const lines = extractLines(root);
+    expect(lines.map((l) => l.text)).toEqual(["", "Số: hết", "{{A}}"]);
+    const all = lines.flatMap((l) => l.segments.map((s) => s.el.childNodes[s.textIndex]));
+    expect(new Set(all).size).toBe(all.length);
+  });
 });

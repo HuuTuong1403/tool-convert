@@ -25,6 +25,9 @@ function buildLine(container: HTMLElement, index: number): Line {
         }
         text += value;
       } else if (child instanceof HTMLElement) {
+        // awdiv lồng nhau: phần chữ trong awdiv con thuộc dòng của chính nó,
+        // nếu không một TextNode sẽ nằm ở nhiều dòng và bị sửa nhiều lần.
+        if (child.classList.contains("awdiv")) return;
         walk(child, taken || child.hasAttribute("data-autokey"));
       }
     });

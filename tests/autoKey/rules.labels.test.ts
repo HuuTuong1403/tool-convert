@@ -75,4 +75,19 @@ describe("runRules: nhãn + chỗ trống", () => {
     expect(k(doc(["Điện thoại:"]))).toEqual(["Emp_Phone"]);
     expect(k(doc(["Điện thoại:", "đồng/tháng"]))).not.toContain("Emp_Phone");
   });
+
+  it("nhãn dính liền do convert mất khoảng trắng vẫn khớp", () => {
+    expect(k(doc(["-Họvàtên:[…]"]))).toEqual(["Emp_Name"]);
+    expect(k(doc(["-Ngàysinh: […]"]))).toEqual(["Emp_Birthday"]);
+    expect(k(doc(["-SốCCCD: […]Cấpngày:[…]"]))).toEqual(["Emp_Indentity_No", "Emp_Indentity_Date"]);
+    expect(k(doc(["Têntôilà:[…]Ngàysinh:[…]"]))).toEqual(["Emp_Name", "Emp_Birthday"]);
+    expect(k(doc(["ThẻCCCDsố:[…]Ngàycấp: […]"]))).toEqual(["Emp_Indentity_No", "Emp_Indentity_Date"]);
+    expect(k(doc(["-Nơicấp:[…]"]))).toEqual(["Emp_Indentity_Place"]);
+    expect(k(doc(["-Địachỉ thường trú: […]"]))).toEqual(["Emp_PerAddress"]);
+  });
+
+  it("Chức vụ dính liền ở mục 1.x vẫn là Insal_Position, nhãn lạ dính liền thì bỏ qua", () => {
+    expect(k(doc(["Điều 1:"], ["-Chứcvụ: […]"]))).toEqual(["Insal_Position"]);
+    expect(k(doc(["-Dựánlàm: […]"]))).toEqual([]);
+  });
 });

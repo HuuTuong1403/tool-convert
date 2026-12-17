@@ -95,11 +95,27 @@ function isAfterArticle1(rawLabel: string, ctx: LayerContext): boolean {
   return ctx.line.index > ctx.doc.article1Index || SECTION_1X.test(rawLabel);
 }
 
+// Biên dịch regex của nhãn một lần cho mỗi pattern (trước đây dựng lại theo từng nhãn, từng dòng).
+// Có thêm bản "dính liền" (bỏ khoảng trắng) vì convert Word đôi khi làm mất khoảng trắng giữa các từ.
+const labelRegexCache = new Map<string, { exact: RegExp; compact: RegExp }>();
+function labelRegex(pattern: string): { exact: RegExp; compact: RegExp } {
+  let v = labelRegexCache.get(pattern);
+  if (!v) {
+    v = { exact: new RegExp(pattern), compact: new RegExp(pattern.replace(/ /g, "")) };
+    labelRegexCache.set(pattern, v);
+  }
+  return v;
+}
+
+const compactName = (name: string) => name.replace(/ /g, "");
+
 function matchConfigLabel(name: string, rawLabel: string, ctx: LayerContext, ignoreWhen: boolean): string | null {
+  const compact = compactName(name);
   for (const l of ctx.config.labels) {
     if (!ignoreWhen && l.when === "firstLines" && ctx.line.index >= 10) continue;
     if (!ignoreWhen && l.when === "afterArticle1" && !isAfterArticle1(rawLabel, ctx)) continue;
-    if (new RegExp(l.pattern).test(name)) return l.key;
+    const re = labelRegex(l.pattern);
+    if (re.exact.test(name) || re.compact.test(compact)) return l.key;
   }
   return null;
 }
@@ -118,7 +134,7 @@ function resolveContextLabel(
     if (normalize(ctx.line.text).includes("dia diem lam viec")) return { key: "Insal_WorkingLocation" };
     return { key: null };
   }
-  if (name === "chuc vu") {
+  if (compactName(name) === "chucvu") {
     // Chức vụ của người đại diện công ty (phần trước "Và một bên"): bỏ qua.
     if (ctx.line.index < ctx.doc.partyLineIndex) return null;
     return isAfterArticle1(rawLabel, ctx) ? { key: "Insal_Position" } : null;
@@ -137,7 +153,7 @@ function resolveLabel(rawLabel: string, ctx: LayerContext, emitted: Replacement[
 
 function isKnownLabel(rawLabel: string, ctx: LayerContext): boolean {
   const name = labelName(rawLabel);
-  return name === "tai" || name === "chuc vu" || matchConfigLabel(name, rawLabel, ctx, true) !== null;
+  return name === "tai" || compactName(name) === "chucvu" || matchConfigLabel(name, rawLabel, ctx, true) !== null;
 }
 
 interface Slot {
