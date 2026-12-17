@@ -14,6 +14,8 @@ import { HTMLEditor } from "@/components/HTMLEditor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { isAppendixFilename } from "@/lib/autoKey/normalize";
+import type { AutoKeyReport } from "@/lib/autoKey/types";
 
 type AlertType = "success" | "error" | "info";
 
@@ -31,7 +33,9 @@ export default function Home() {
   const [htmlData, setHtmlData] = useState<{
     htmlContent: string;
     outputFilename: string;
+    autoKeyReport?: AutoKeyReport | null;
   } | null>(null);
+  const [isAppendix, setIsAppendix] = useState(false);
   const [htmlInput, setHtmlInput] = useState("");
   const [isFormattingHtml, setIsFormattingHtml] = useState(false);
   const [alert, setAlert] = useState<Alert | null>(null);
@@ -46,6 +50,7 @@ export default function Home() {
     originalName: string;
   }) => {
     setUploadedFile(data);
+    setIsAppendix(isAppendixFilename(data.originalName));
     setHtmlData(null); // Reset HTML data when new file is uploaded
     showAlert("success", "File upload thành công!");
   };
@@ -57,8 +62,13 @@ export default function Home() {
   const handleConversionSuccess = (data: {
     htmlContent: string;
     outputFilename: string;
+    autoKeyReport?: AutoKeyReport | null;
   }) => {
-    setHtmlData(data);
+    setHtmlData({
+      htmlContent: data.htmlContent,
+      outputFilename: data.outputFilename,
+      autoKeyReport: data.autoKeyReport ?? null,
+    });
     showAlert("success", "Chuyển đổi thành công!");
   };
 
@@ -82,6 +92,7 @@ export default function Home() {
     setUploadedFile(null);
     setHtmlData(null);
     setHtmlInput("");
+    setIsAppendix(false);
     setAlert(null);
   };
 
@@ -96,7 +107,7 @@ export default function Home() {
       const response = await fetch("/api/format-html", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ htmlContent: htmlInput }),
+        body: JSON.stringify({ htmlContent: htmlInput, isAppendix }),
       });
 
       const data = await response.json();
@@ -110,6 +121,7 @@ export default function Home() {
       setHtmlData({
         htmlContent: data.htmlContent,
         outputFilename,
+        autoKeyReport: data.autoKeyReport ?? null,
       });
       showAlert("success", "HTML đã được tải và định dạng thành công!");
     } catch {
@@ -125,8 +137,24 @@ export default function Home() {
     setUploadedFile(null);
     setHtmlData(null);
     setHtmlInput("");
+    setIsAppendix(false);
     setAlert(null);
   };
+
+  const appendixCheckbox = (
+    <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
+      <input
+        type="checkbox"
+        className="mt-1"
+        checked={isAppendix}
+        onChange={(e) => setIsAppendix(e.target.checked)}
+      />
+      <span>
+        Đây là mẫu Phụ lục hợp đồng (thêm _New cho lương, phụ cấp, nơi làm việc,
+        chức danh, ngày)
+      </span>
+    </label>
+  );
 
   const getAlertIcon = (type: AlertType) => {
     switch (type) {
@@ -218,6 +246,7 @@ export default function Home() {
                   onUploadSuccess={handleUploadSuccess}
                   onUploadError={handleUploadError}
                 />
+                {appendixCheckbox}
               </div>
 
               {/* Step 2: Conversion */}
@@ -228,6 +257,7 @@ export default function Home() {
                   </h2>
                   <ConversionHandler
                     uploadedFile={uploadedFile}
+                    isAppendix={isAppendix}
                     onConversionSuccess={handleConversionSuccess}
                     onConversionError={handleConversionError}
                   />
@@ -254,6 +284,7 @@ export default function Home() {
                         placeholder="Nhập mã HTML của bạn vào đây...&#10;&#10;Ví dụ:&#10;<html>&#10;<head><title>Tài liệu của tôi</title></head>&#10;<body>&#10;<h1>Tiêu đề</h1>&#10;<p>Đoạn văn bản...</p>&#10;</body>&#10;</html>"
                       />
                     </div>
+                    {appendixCheckbox}
                     <Button
                       onClick={handleHtmlInputSubmit}
                       disabled={isFormattingHtml}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FileText, Download, Eye, EyeOff } from "lucide-react";
+import type { AutoKeyReport } from "@/lib/autoKey/types";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,15 +14,18 @@ import {
 
 interface ConversionHandlerProps {
   uploadedFile: { filename: string; originalName: string } | null;
+  isAppendix?: boolean;
   onConversionSuccess: (data: {
     htmlContent: string;
     outputFilename: string;
+    autoKeyReport?: AutoKeyReport | null;
   }) => void;
   onConversionError: (error: string) => void;
 }
 
 export function ConversionHandler({
   uploadedFile,
+  isAppendix = false,
   onConversionSuccess,
   onConversionError,
 }: ConversionHandlerProps) {
@@ -37,7 +41,7 @@ export function ConversionHandler({
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ filename: uploadedFile.filename }),
+        body: JSON.stringify({ filename: uploadedFile.filename, isAppendix }),
       });
 
       const data = await response.json();

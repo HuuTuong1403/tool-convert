@@ -45,18 +45,33 @@ import {
   getSelectedLineNodes,
   pxToPt,
 } from "@/lib/editorDom";
+import { AutoKeyBar } from "@/components/AutoKeyBar";
+import { stripAutoKeyMarks } from "@/lib/autoKey/strip";
+import type { AutoKeyReport } from "@/lib/autoKey/types";
 
 interface HTMLEditorProps {
-  htmlData: { htmlContent: string; outputFilename: string } | null;
+  htmlData: {
+    htmlContent: string;
+    outputFilename: string;
+    autoKeyReport?: AutoKeyReport | null;
+  } | null;
   onDelete: () => void;
   onSave: (newContent: string) => void;
 }
+
+const AUTOKEY_CSS = `
+.autokey-preview [data-autokey="rule"]{background:#dcfce7}
+.autokey-preview [data-autokey="ai"]{background:#fef9c3}
+.autokey-preview [data-autokey="unknown"]{outline:1px dashed #dc2626}
+.autokey-hidden [data-autokey]{background:none;outline:none}
+`;
 
 // Ngăn nút trên toolbar lấy focus để vùng bôi đen trong preview không bị mất
 const keepSelection = (event: React.MouseEvent) => event.preventDefault();
 
 export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
   const [viewMode, setViewMode] = useState<"preview" | "source">("preview");
+  const [marksHidden, setMarksHidden] = useState(false);
   const [editedContent, setEditedContent] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [isPreviewEditing, setIsPreviewEditing] = useState(false);
@@ -225,6 +240,21 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       const container = range.startContainer;
       const nextRange = document.createRange();
 
+      // Chỗ autoKey chưa nhận diện (data-autokey="unknown"): thay cả span bằng key
+      const unknownEl = (
+        container.nodeType === Node.ELEMENT_NODE
+          ? (container as Element)
+          : container.parentElement
+      )?.closest('[data-autokey="unknown"]');
+      if (unknownEl && root.contains(unknownEl)) {
+        const textNode = document.createTextNode(token);
+        unknownEl.replaceWith(textNode);
+        nextRange.setStartAfter(textNode);
+        nextRange.collapse(true);
+        applyRange(nextRange);
+        return;
+      }
+
       if (container.nodeType === Node.TEXT_NODE) {
         range.deleteContents();
         const textNode = document.createTextNode(token);
@@ -326,7 +356,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
   const handleSavePreviewEdit = useCallback(() => {
     if (previewRef.current) {
-      const newContent = previewRef.current.innerHTML;
+      const newContent = stripAutoKeyMarks(previewRef.current.innerHTML);
       onSave(newContent);
     }
     setIsPreviewEditing(false);
@@ -344,8 +374,23 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     setIsPreviewEditing(false);
   }, [currentContent]);
 
-  const handleDownload = () => {
-    const blob = new Blob([getLatestHtml()], { type: "text/html" });
+  // HTML xuất ra: bỏ dấu autoKey rồi format lại phía server (không chạy modifyHtml/autoKey)
+  const getExportHtml = async () => {
+    const clean = stripAutoKeyMarks(getLatestHtml());
+    try {
+      const res = await fetch("/api/format-html", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ htmlContent: clean, formatOnly: true }),
+      });
+      return res.ok ? ((await res.json()).htmlContent as string) : clean;
+    } catch {
+      return clean;
+    }
+  };
+
+  const handleDownload = async () => {
+    const blob = new Blob([await getExportHtml()], { type: "text/html" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -358,7 +403,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
   const handleCopyToClipboard = async () => {
     try {
-      await navigator.clipboard.writeText(getLatestHtml());
+      await navigator.clipboard.writeText(await getExportHtml());
       // Có thể thêm toast notification ở đây
     } catch (error) {
       console.error("Failed to copy to clipboard:", error);
@@ -1484,9 +1529,20 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
                 </div>
               </>
             )}
+            {htmlData?.autoKeyReport && (
+              <AutoKeyBar
+                report={htmlData.autoKeyReport}
+                previewRef={previewRef}
+                hidden={marksHidden}
+                onToggleHidden={() => setMarksHidden((v) => !v)}
+              />
+            )}
+            <style>{AUTOKEY_CSS}</style>
             <div
               ref={previewRef}
-              className={`border rounded-lg p-4 bg-white min-h-[400px] max-h-[900px] overflow-auto ${
+              className={`autokey-preview ${
+                marksHidden ? "autokey-hidden" : ""
+              } border rounded-lg p-4 bg-white min-h-[400px] max-h-[900px] overflow-auto ${
                 isPreviewEditing
                   ? "outline-2 outline-blue-300 outline-dashed"
                   : ""

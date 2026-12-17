@@ -12,3 +12,8 @@ export function normalize(s: string): string {
     .replace(/^[•\-–]\s*/, "")
     .trim();
 }
+
+/** Tên file có phải mẫu Phụ lục không: normalize rồi bỏ dấu cách, chứa "phuluc". */
+export function isAppendixFilename(name: string): boolean {
+  return normalize(name).replace(/\s+/g, "").includes("phuluc");
+}
