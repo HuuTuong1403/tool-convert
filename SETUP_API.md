@@ -85,3 +85,24 @@ Nếu vẫn gặp vấn đề:
 
 - Xem [GroupDocs Documentation](https://docs.groupdocs.cloud/conversion/)
 - Contact [GroupDocs Support](https://forum.groupdocs.cloud/)
+
+## Cấu hình Claude API (tự gắn key template)
+
+Tính năng tự gắn key `{{Emp_*}}` / `{{Insal_*}}` dùng Claude Haiku 5.5 để gợi ý key cho các chỗ trống mà bộ luật chưa nhận diện được. Bước này là tuỳ chọn: thiếu cấu hình thì chỉ dùng kết quả của luật.
+
+Thêm vào `.env.local`:
+
+```env
+ANTHROPIC_API_KEY=your_api_key_here
+AUTOKEY_AI_ENABLED=true
+```
+
+- `ANTHROPIC_API_KEY`: API key của Claude. Thiếu key thì AI bị tắt (`disabled`).
+- `AUTOKEY_AI_ENABLED`: mặc định `true`. Đặt khác `true` (ví dụ `false`) để tắt AI.
+
+Cách lấy key:
+
+1. Chạy `ant auth login`, hoặc
+2. Tạo API key trên Claude Console (https://console.anthropic.com) rồi dán vào `.env.local`.
+
+Lưu ý: chỉ gửi các dòng có chỗ trống của template (không chứa dữ liệu cá nhân thật). Không commit `.env.local`.
