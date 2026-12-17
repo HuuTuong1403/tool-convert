@@ -7,7 +7,7 @@ const doc = (...lines: string[][]) =>
   lines
     .map((spans) => `<div class="awdiv">${spans.map((s) => `<span class="awspan">${s}</span>`).join("")}</div>`)
     .join("");
-const k = (html: string) => runRules(extractLines(parse(html))).map((r) => r.key);
+const k = (html: string) => runRules(extractLines(parse(html)), "acacy").map((r) => r.key);
 
 describe("runRules: nhãn + chỗ trống", () => {
   it("nhãn cơ bản", () => {
@@ -57,9 +57,9 @@ describe("runRules: nhãn + chỗ trống", () => {
   });
 
   it("chế độ chèn", () => {
-    const r = runRules(extractLines(parse(doc(["Ngày sinh", ":"]))))[0];
+    const r = runRules(extractLines(parse(doc(["Ngày sinh", ":"]))), "acacy")[0];
     expect([r.mode, r.start, r.end]).toEqual(["append", 10, 10]);
-    const d = runRules(extractLines(parse(doc(["Họ và tên: […]"]))))[0];
+    const d = runRules(extractLines(parse(doc(["Họ và tên: […]"]))), "acacy")[0];
     expect([d.mode, d.original]).toEqual(["replace", "[…]"]);
   });
 

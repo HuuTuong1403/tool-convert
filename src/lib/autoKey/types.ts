@@ -1,4 +1,5 @@
 import type { HTMLElement } from "node-html-parser";
+import type { Company } from "@/lib/keyTemplate";
 
 export type KeySource = "rule" | "ai" | "unknown";
 
@@ -49,6 +50,6 @@ export interface RulesConfig {
   mergeFields: Record<string, string>;
   mergeFieldPrefixesToStrip: string[];
   labels: { pattern: string; key: string; when?: "firstLines" | "afterArticle1" }[];
-  allowanceSynonyms: Record<string, string>;
+  allowanceSynonyms: Record<Company, Record<string, string>>;
   contextRules: { probationLineKeywords: string[]; originalContractPatterns: string[] };
 }

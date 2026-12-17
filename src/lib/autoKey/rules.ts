@@ -1,7 +1,8 @@
 import type { Line, Replacement, RulesConfig } from "@/lib/autoKey/types";
-import { findKeyByEnglishName, rulesConfig } from "@/lib/autoKey/config";
+import { ALLOWANCE_NOISE, findKeyByName, findKeyByStrippedName, rulesConfig } from "@/lib/autoKey/config";
 import { takenRanges } from "@/lib/autoKey/lines";
 import { normalize } from "@/lib/autoKey/normalize";
+import type { Company } from "@/lib/keyTemplate";
 
 type Range = [number, number];
 
@@ -9,6 +10,7 @@ type Range = [number, number];
 interface LayerContext {
   line: Line;
   config: RulesConfig;
+  company: Company;
   // Kết quả các lớp trước trên dòng này.
   previous: Replacement[];
   // Vùng [start, end) còn trống: không nằm trong {{…}}, data-autokey hay kết quả lớp trước.
@@ -41,25 +43,25 @@ function tokenRanges(text: string): Range[] {
 
 // ---------- Lớp 1: merge field (§4.1) ----------
 
-function resolveMergeField(name: string, config: RulesConfig): string | null {
+function resolveMergeField(name: string, config: RulesConfig, company: Company): string | null {
   const n = normalize(name);
   const direct = config.mergeFields[n];
   if (direct) return direct;
   for (const prefix of config.mergeFieldPrefixesToStrip) {
-    if (n.startsWith(prefix)) return findKeyByEnglishName(n.slice(prefix.length));
+    if (n.startsWith(prefix)) return findKeyByName(n.slice(prefix.length), company);
   }
-  return findKeyByEnglishName(n);
+  return findKeyByName(n, company);
 }
 
 const mergeFieldLayer: Layer = {
   name: "mergeField",
-  run({ line, config, isFree }) {
+  run({ line, config, company, isFree }) {
     const out: Replacement[] = [];
     for (const m of line.text.matchAll(/«\s*([^«»]+?)\s*»/g)) {
       const start = m.index!;
       const end = start + m[0].length;
       if (!isFree(start, end)) continue;
-      const key = resolveMergeField(m[1], config);
+      const key = resolveMergeField(m[1], config, company);
       out.push({
         lineIndex: line.index,
         start,
@@ -339,14 +341,13 @@ const dateLayer: Layer = {
 
 // ---------- Lớp 4: phụ cấp (§4.4) ----------
 
-const ALLOWANCE_NOISE = /\b(tien|phu cap|ho tro)\b/g;
-
-function resolveAllowance(rawName: string, config: RulesConfig): string | null {
+function resolveAllowance(rawName: string, config: RulesConfig, company: Company): string | null {
   const n = normalize(rawName);
   if (/,|;|\bva\b|\//.test(n)) return null; // nhiều phụ cấp
   const name = n.replace(ALLOWANCE_NOISE, " ").replace(/\s+/g, " ").trim();
-  const english = config.allowanceSynonyms[name];
-  return english ? findKeyByEnglishName(english) : null;
+  const synonym = config.allowanceSynonyms[company]?.[name];
+  if (synonym) return findKeyByName(synonym, company);
+  return findKeyByStrippedName(name, company);
 }
 
 const BLANK_SLOT = /^(?:[….]+|\[\s*[….]*\s*\])$/;
@@ -355,7 +356,7 @@ const allowanceLayer: Layer = {
   name: "allowance",
   supersedesUnknown: true,
   run(ctx) {
-    const { line, config, isFree } = ctx;
+    const { line, config, company, isFree } = ctx;
     const text = line.text;
     const unit = /[đĐ]ồng\s*\//i.exec(text);
     const colon = text.indexOf(":");
@@ -374,7 +375,7 @@ const allowanceLayer: Layer = {
     // trừ Emp_Phone (nhãn "Điện thoại" của phụ cấp "Tiền điện thoại" không phải số điện thoại).
     const rawLabel = text.slice(0, colon);
     const labelKey = matchConfigLabel(labelName(rawLabel), rawLabel, ctx, false);
-    const key = labelKey && labelKey !== "Emp_Phone" ? labelKey : resolveAllowance(rawLabel, config);
+    const key = labelKey && labelKey !== "Emp_Phone" ? labelKey : resolveAllowance(rawLabel, config, company);
     return [
       {
         lineIndex: line.index,
@@ -398,7 +399,7 @@ function documentContext(lines: Line[]): DocContext {
   return { partyLineIndex, article1Index: article1 ? article1.index : Infinity };
 }
 
-export function runRules(lines: Line[], config: RulesConfig = rulesConfig): Replacement[] {
+export function runRules(lines: Line[], company: Company, config: RulesConfig = rulesConfig): Replacement[] {
   const all: Replacement[] = [];
   const doc = documentContext(lines);
   let priorLine: Replacement[] = [];
@@ -411,6 +412,7 @@ export function runRules(lines: Line[], config: RulesConfig = rulesConfig): Repl
       const ctx: LayerContext = {
         line,
         config,
+        company,
         previous: results,
         doc,
         priorLine,

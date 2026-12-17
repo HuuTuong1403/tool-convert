@@ -40,14 +40,26 @@
     { "pattern": "^ngay tra luong$", "key": "Insal_Pay_Day" }
   ],
   "allowanceSynonyms": {
-    "an giua ca": "Meal Allowance (month)",
-    "com": "Meal Allowance (month)",
-    "dien thoai": "Phone Allowance",
-    "xang xe": "Petrol Allowance",
-    "di lai": "Travel Allowance",
-    "nha o": "Housing Allowance",
-    "gui xe": "Parking Allowance",
-    "trach nhiem": "Responsibility allowance"
+    "acacy": {
+      "an giua ca": "Meal Allowance (month)",
+      "com": "Meal Allowance (month)",
+      "dien thoai": "Phone Allowance",
+      "xang xe": "Petrol Allowance",
+      "di lai": "Travel Allowance",
+      "nha o": "Housing Allowance",
+      "gui xe": "Parking Allowance",
+      "trach nhiem": "Responsibility allowance"
+    },
+    "spiral": {
+      "com": "Phụ cấp cơm",
+      "an giua ca": "Phụ cấp cơm",
+      "dien thoai": "Phụ cấp điện thoại",
+      "xang xe": "Phụ cấp xăng xe",
+      "di lai": "Phụ cấp đi lại",
+      "nha o": "Phụ cấp nhà ở",
+      "gui xe": "Phụ cấp gửi xe",
+      "trach nhiem": "Phụ cấp trách nhiệm"
+    }
   },
   "contextRules": {
     "probationLineKeywords": ["thu viec"],

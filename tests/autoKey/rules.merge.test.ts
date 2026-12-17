@@ -4,7 +4,7 @@ import { extractLines } from "@/lib/autoKey/lines";
 import { runRules } from "@/lib/autoKey/rules";
 
 const keysOf = (html: string) =>
-  runRules(extractLines(parse(html))).map((r) => [r.original, r.key, r.source, r.mode]);
+  runRules(extractLines(parse(html)), "acacy").map((r) => [r.original, r.key, r.source, r.mode]);
 const L = (s: string) => `<div class="awdiv"><span class="awspan">${s}</span></div>`;
 const allow = (name: string, val: string) =>
   `<div class="awdiv"><span class="awspan">${name}</span><span class="awspan">:</span><span class="awspan">${val}</span><span class="awspan">đồng/số ngày công chuẩn của tháng;</span></div>`;
@@ -32,7 +32,7 @@ describe("runRules: merge field", () => {
   });
 
   it("field giữa câu trong cùng span: chỉ thay cụm «…»", () => {
-    const r = runRules(extractLines(parse(L("Tại «Nơi_làm_việc_Tên» hoặc Hai Bên đồng ý"))))[0];
+    const r = runRules(extractLines(parse(L("Tại «Nơi_làm_việc_Tên» hoặc Hai Bên đồng ý"))), "acacy")[0];
     expect([r.start, r.end]).toEqual([4, 4 + "«Nơi_làm_việc_Tên»".length]);
   });
 
