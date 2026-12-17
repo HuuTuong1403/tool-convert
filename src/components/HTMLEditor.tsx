@@ -903,14 +903,18 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       }
 
       // Đo độ rộng nội dung (không xuống dòng) rồi set width (pt) cho div cha.
-      // Dài hơn chỗ trống còn lại trên awpage thì width = chỗ trống + white-space: pre-line.
+      // Chỗ trống = mép phải awpage − mép trái thẻ span bắt đầu gộp; nội dung dài hơn
+      // thì width = chỗ trống + white-space: pre-line.
       const prevWS = parentDiv.style.whiteSpace;
       parentDiv.style.whiteSpace = "nowrap";
       let measuredPx = 0;
+      let startLeftPx = 0;
       try {
         const measureRange = document.createRange();
         measureRange.selectNodeContents(parentDiv);
         measuredPx = measureRange.getBoundingClientRect().width;
+        // Đo khi chưa xuống dòng: span nhiều dòng có khung bao bắt đầu từ mép div
+        startLeftPx = currentSpan.getBoundingClientRect().left;
       } finally {
         parentDiv.style.whiteSpace = prevWS;
       }
@@ -918,8 +922,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
         const page = parentDiv.closest(".awpage");
         const maxPt = page
           ? pxToPt(
-              page.getBoundingClientRect().right -
-                parentDiv.getBoundingClientRect().left,
+              page.getBoundingClientRect().right - startLeftPx,
             )
           : Infinity;
         const plan = mergeWidthPlan(measuredPx, parentDiv.style.width, maxPt);

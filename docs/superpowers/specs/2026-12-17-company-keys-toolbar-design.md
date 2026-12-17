@@ -212,7 +212,7 @@ export function getTemplateKeys(company: Company): TemplateKey[];
 
 - Sau khi gộp xong (`handleMergeSpans`) và trước khi đặt lại con trỏ:
   1. Tạo `Range` bao toàn bộ nội dung `parentDiv`, lấy `getBoundingClientRect().width` (px).
-  2. Tính `maxPt` = chỗ trống còn lại trên `.awpage` chứa div (mép phải trang − mép trái div, đổi sang pt); không có awpage thì `Infinity`.
+  2. Tính `maxPt` = chỗ trống còn lại trên `.awpage` chứa div (mép phải trang − mép trái thẻ span bắt đầu gộp, đổi sang pt); không có awpage thì `Infinity`.
   3. Gọi `const plan = mergeWidthPlan(px, parentDiv.style.width, maxPt)`.
   4. Nếu `plan.width !== null` thì ghi `parentDiv.style.width = \`${plan.width}pt\`` và `setCustomWidth(String(plan.width))`; nếu `plan.wrap` thì ghi `parentDiv.style.whiteSpace = "pre-line"`.
 - Hàm `mergeWidthPlan(measuredPx, currentWidth, maxPt): { width: number | null; wrap: boolean }` trong `editorDom.ts`:
