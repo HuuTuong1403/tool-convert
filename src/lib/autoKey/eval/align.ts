@@ -1,14 +1,20 @@
-import { bigrams, lineSkeleton } from "./skeleton";
+import { lineSkeleton } from "./skeleton";
 
 type Prepared = {
   skeleton: string;
-  grams: Map<string, number>;
+  /** Bigram ký tự (multiset) mã hoá thành số, đã sắp xếp để giao nhau bằng merge. */
+  grams: Uint32Array;
   hasKey: boolean;
 };
 
 function prepare(text: string): Prepared {
   const skeleton = lineSkeleton(text);
-  return { skeleton, grams: bigrams(skeleton), hasKey: /\{\{\w+\}\}/.test(text) };
+  const grams = new Uint32Array(Math.max(0, skeleton.length - 1));
+  for (let i = 0; i < grams.length; i++) {
+    grams[i] = skeleton.charCodeAt(i) * 65536 + skeleton.charCodeAt(i + 1);
+  }
+  grams.sort();
+  return { skeleton, grams, hasKey: /\{\{\w+\}\}/.test(text) };
 }
 
 /** Độ giống giữa hai dòng đã chuẩn bị; 0 nếu không ghép được. */
@@ -23,11 +29,18 @@ function similarity(a: Prepared, b: Prepared, threshold: number): number {
   if (la < 1 || lb < 1) return 0;
   // Cận trên của Dice theo độ dài: bỏ qua sớm các cặp lệch quá nhiều
   if ((2 * Math.min(la, lb)) / (la + lb) < threshold) return 0;
-  const [small, big] = a.grams.size <= b.grams.size ? [a.grams, b.grams] : [b.grams, a.grams];
+  const ga = a.grams;
+  const gb = b.grams;
   let inter = 0;
-  for (const [g, n] of small) {
-    const m = big.get(g);
-    if (m !== undefined) inter += Math.min(n, m);
+  let x = 0;
+  let y = 0;
+  while (x < ga.length && y < gb.length) {
+    if (ga[x] === gb[y]) {
+      inter++;
+      x++;
+      y++;
+    } else if (ga[x] < gb[y]) x++;
+    else y++;
   }
   const score = (2 * inter) / (la + lb);
   return score >= threshold ? score : 0;

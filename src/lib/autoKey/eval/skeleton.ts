@@ -13,7 +13,7 @@ export function lineSkeleton(text: string): string {
   return normalize(stripped).replace(/\s+/g, " ").trim();
 }
 
-export function bigrams(s: string): Map<string, number> {
+function bigrams(s: string): Map<string, number> {
   const map = new Map<string, number>();
   for (let i = 0; i < s.length - 1; i++) {
     const g = s.slice(i, i + 2);
