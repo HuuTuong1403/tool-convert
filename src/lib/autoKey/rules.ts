@@ -242,6 +242,78 @@ const labelLayer: Layer = {
   },
 };
 
+// ---------- Lớp 3: ngày tháng (§4.3) ----------
+
+// Chuẩn hoá từng ký tự để chỉ số của chuỗi chuẩn hoá map ngược về Line.text (không lệch khi NFD đổi độ dài).
+function normalizeWithMap(text: string): { norm: string; map: number[] } {
+  let norm = "";
+  const map: number[] = [];
+  let i = 0;
+  for (const ch of text) {
+    const n = ch.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/g, "d").toLowerCase();
+    for (const c of n) {
+      norm += c;
+      map.push(i);
+    }
+    i += ch.length;
+  }
+  map.push(i);
+  return { norm, map };
+}
+
+const DATE_BLANK = String.raw`(?:[….]+|\[[\s….]*\])`;
+// Cụm chữ thay cho giá trị: ngắn hơn 25 ký tự, không chữ số, không ký tự phân tách.
+const DATE_PHRASE = String.raw`[^\d«»\[\]…,.;:]{1,24}?`;
+const DATE_FIELD = String.raw`«[^«»]*»`;
+
+const DMY_RE = new RegExp(
+  String.raw`\bngay\s+(${DATE_BLANK}|${DATE_PHRASE})\s+thang\s+(${DATE_BLANK}|${DATE_PHRASE})\s+nam\s+(${DATE_BLANK}|${DATE_PHRASE})(?=\s*(?:[,.;]|$))`,
+  "gd",
+);
+const RANGE_RE = new RegExp(
+  String.raw`\btu\s+ngay\s*:?\s*(${DATE_BLANK}|${DATE_FIELD})\s+den\s+ngay\s*:?\s*(${DATE_BLANK}|${DATE_FIELD})`,
+  "gd",
+);
+
+const dateLayer: Layer = {
+  name: "date",
+  run({ line, config, isFree }) {
+    const text = line.text;
+    const { norm, map } = normalizeWithMap(text);
+    const out: Replacement[] = [];
+
+    // Gom các nhóm bắt được của một match thành Replacement theo vị trí trong Line.text.
+    const emit = (m: RegExpExecArray, keys: string[]) => {
+      const spans: Range[] = [];
+      for (let g = 1; g <= keys.length; g++) {
+        const [s, e] = m.indices![g];
+        spans.push([map[s], map[e]]);
+      }
+      if (spans.some(([s, e]) => !isFree(s, e))) return;
+      spans.forEach(([start, end], g) =>
+        out.push({
+          lineIndex: line.index,
+          start,
+          end,
+          key: keys[g],
+          source: "rule",
+          original: text.slice(start, end),
+          mode: "replace",
+        }),
+      );
+    };
+
+    for (const m of norm.matchAll(DMY_RE)) emit(m as RegExpExecArray, ["Insal_Date_Day", "Insal_Date_Month", "Insal_Date_Year"]);
+
+    const probation = config.contextRules.probationLineKeywords.some((k) => norm.includes(k));
+    const range = probation
+      ? ["Insal_Begin_Probation", "Insal_End_Probation"]
+      : ["Insal_Apply_Date", "Insal_End_Date"];
+    for (const m of norm.matchAll(RANGE_RE)) emit(m as RegExpExecArray, range);
+    return out;
+  },
+};
+
 // ---------- Lớp 4: phụ cấp (§4.4) ----------
 
 const ALLOWANCE_NOISE = /\b(tien|phu cap|ho tro)\b/g;
@@ -289,8 +361,8 @@ const allowanceLayer: Layer = {
   },
 };
 
-// Thứ tự lớp: merge field -> nhãn -> ngày tháng -> phụ cấp (Task 6, 7 chèn vào giữa).
-const LAYERS: Layer[] = [mergeFieldLayer, labelLayer, allowanceLayer];
+// Thứ tự lớp: merge field -> nhãn -> ngày tháng -> phụ cấp.
+const LAYERS: Layer[] = [mergeFieldLayer, labelLayer, dateLayer, allowanceLayer];
 
 function documentContext(lines: Line[]): DocContext {
   const partyLineIndex = lines.findIndex((l) => normalize(l.text).includes("va mot ben"));
