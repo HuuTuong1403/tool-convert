@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { parse } from "node-html-parser";
+import { extractLines } from "@/lib/autoKey/lines";
+import { runRules } from "@/lib/autoKey/rules";
+
+const doc = (...lines: string[][]) =>
+  lines
+    .map((spans) => `<div class="awdiv">${spans.map((s) => `<span class="awspan">${s}</span>`).join("")}</div>`)
+    .join("");
+const k = (html: string) => runRules(extractLines(parse(html))).map((r) => r.key);
+
+describe("runRules: nhãn + chỗ trống", () => {
+  it("nhãn cơ bản", () => {
+    expect(k(doc(["Ngày sinh", ":"]))).toEqual(["Emp_Birthday"]);
+    expect(k(doc(["Giới tính:…………………………"]))).toEqual(["Emp_Sex"]);
+    expect(k(doc(["Mã số thuế thu nhập cá nhân: "]))).toEqual(["Emp_TaxNumber"]);
+    expect(k(doc(["Họ và tên: […]"]))).toEqual(["Emp_Name"]);
+    expect(k(doc(["Số: "]))).toEqual(["Insal_Sign"]);
+  });
+
+  it("nhãn đã có giá trị thì không chèn", () => {
+    expect(k(doc(["Ông/Bà:", "Quốc tịch: Việt Nam"]))).toEqual(["Emp_Name"]);
+    expect(k(doc(["Giới tính: Nam"]))).toEqual([]);
+    expect(k(doc(["Họ tên: Nguyễn Văn A Ngày sinh: "]))).toEqual([]);
+  });
+
+  it("Số chỉ trong 10 dòng đầu", () => {
+    expect(k(doc(...Array(12).fill(["x"]), ["Số: "]))).toEqual([]);
+  });
+
+  it("Tại sau CCCD / ngày cấp", () => {
+    expect(k(doc(["Số CCCD:", "Cấp ngày: ", "Tại………"]))).toEqual([
+      "Emp_Indentity_No",
+      "Emp_Indentity_Date",
+      "Emp_Indentity_Place",
+    ]);
+    expect(k(doc(["Số CCCD: […]Cấp ngày: […]"], ["Tại", ":"]))).toEqual([
+      "Emp_Indentity_No",
+      "Emp_Indentity_Date",
+      "Emp_Indentity_Place",
+    ]);
+  });
+
+  it("Tại không rõ ngữ cảnh là unknown; Tại + địa điểm làm việc", () => {
+    expect(k(doc(["Tại", ":"]))).toEqual([null]);
+    expect(k(doc(["Địa điểm làm việc: Tại", ":"]))).toContain("Insal_WorkingLocation");
+  });
+
+  it("Chức vụ của người đại diện công ty bị bỏ qua", () => {
+    expect(k(doc(["Chức vụ: "], ["Và một bên,"], ["Điều 1: THỜI HẠN"], ["1.4Vị trí (công việc): "]))).toEqual([
+      "Insal_Position",
+    ]);
+    expect(k(doc(["Điều 1: X"], ["1.4 Chức vụ/Vị trí: "]))).toEqual(["Insal_Position"]);
+    expect(k(doc(["Điều 1: X"], ["1.4 Chức vụ: "]))).toEqual(["Insal_Position"]);
+  });
+
+  it("chế độ chèn", () => {
+    const r = runRules(extractLines(parse(doc(["Ngày sinh", ":"]))))[0];
+    expect([r.mode, r.start, r.end]).toEqual(["append", 10, 10]);
+    const d = runRules(extractLines(parse(doc(["Họ và tên: […]"]))))[0];
+    expect([d.mode, d.original]).toEqual(["replace", "[…]"]);
+  });
+
+  it("không đụng tới {{…}}", () => {
+    expect(k(doc(["Ngày sinh: {{Emp_Birthday}}"]))).toEqual([]);
+  });
+
+  it("dòng phụ cấp nhường cho lớp phụ cấp", () => {
+    const allow = (name: string) => doc([name, ":", "……", "đồng/số ngày công chuẩn của tháng;"]);
+    expect(k(allow("•Tiền điện thoại"))).toEqual(["Insal_Contract_Value_2"]);
+    expect(k(allow("•Điện thoại"))).toEqual(["Insal_Contract_Value_2"]);
+    // Không có chỗ trống ở dòng thường thì vẫn Emp_Phone; có đồng/ thì chỉ lớp phụ cấp xử lý.
+    expect(k(doc(["Điện thoại:"]))).toEqual(["Emp_Phone"]);
+    expect(k(doc(["Điện thoại:", "đồng/tháng"]))).not.toContain("Emp_Phone");
+  });
+});

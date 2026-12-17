@@ -13,6 +13,17 @@ interface LayerContext {
   previous: Replacement[];
   // Vùng [start, end) còn trống: không nằm trong {{…}}, data-autokey hay kết quả lớp trước.
   isFree(start: number, end: number): boolean;
+  // Thông tin toàn văn bản (tính một lần).
+  doc: DocContext;
+  // Kết quả cuối cùng của dòng ngay trước (rỗng nếu là dòng đầu).
+  priorLine: Replacement[];
+}
+
+interface DocContext {
+  // Dòng đầu tiên chứa "và một bên"; các dòng trước nó là phần người sử dụng lao động. -1: không có.
+  partyLineIndex: number;
+  // Dòng "Điều 1" đầu tiên; Infinity: không có.
+  article1Index: number;
 }
 
 interface Layer {
@@ -59,6 +70,165 @@ const mergeFieldLayer: Layer = {
         mode: "replace",
       });
     }
+    return out;
+  },
+};
+
+// ---------- Lớp 2: nhãn + chỗ trống (§4.2) ----------
+
+const SECTION_NUMBER = /^\d+(\.\d+)*\.?\s*/;
+const BLANK_TOKEN = String.raw`(?:[….]+|\[[\s….]*\])`;
+const LEADING = new RegExp(String.raw`^(\s*)(${BLANK_TOKEN})?`);
+const TAI_WITH_BLANK = new RegExp(String.raw`^tại\s*(${BLANK_TOKEN})\s*$`, "i");
+const DONG_UNIT = /^\s*[đĐ]ồng\s*\//;
+const SECTION_1X = /^\s*[•\-–]?\s*1\.\d/;
+
+function labelName(raw: string): string {
+  return normalize(normalize(raw).replace(SECTION_NUMBER, ""));
+}
+
+interface LabelHit {
+  key: string | null; // null: unknown
+}
+
+function isAfterArticle1(rawLabel: string, ctx: LayerContext): boolean {
+  return ctx.line.index > ctx.doc.article1Index || SECTION_1X.test(rawLabel);
+}
+
+function matchConfigLabel(name: string, rawLabel: string, ctx: LayerContext, ignoreWhen: boolean): string | null {
+  for (const l of ctx.config.labels) {
+    if (!ignoreWhen && l.when === "firstLines" && ctx.line.index >= 10) continue;
+    if (!ignoreWhen && l.when === "afterArticle1" && !isAfterArticle1(rawLabel, ctx)) continue;
+    if (new RegExp(l.pattern).test(name)) return l.key;
+  }
+  return null;
+}
+
+// Luật theo ngữ cảnh (không nằm trong JSON): tai, chuc vu. undefined = nhãn không thuộc luật nào.
+function resolveContextLabel(
+  name: string,
+  rawLabel: string,
+  ctx: LayerContext,
+  emitted: Replacement[],
+): LabelHit | null | undefined {
+  if (name === "tai") {
+    const hasIdentity = (rs: Replacement[]) =>
+      rs.some((r) => r.key === "Emp_Indentity_No" || r.key === "Emp_Indentity_Date");
+    if (hasIdentity(emitted) || hasIdentity(ctx.priorLine)) return { key: "Emp_Indentity_Place" };
+    if (normalize(ctx.line.text).includes("dia diem lam viec")) return { key: "Insal_WorkingLocation" };
+    return { key: null };
+  }
+  if (name === "chuc vu") {
+    // Chức vụ của người đại diện công ty (phần trước "Và một bên"): bỏ qua.
+    if (ctx.line.index < ctx.doc.partyLineIndex) return null;
+    return isAfterArticle1(rawLabel, ctx) ? { key: "Insal_Position" } : null;
+  }
+  return undefined;
+}
+
+function resolveLabel(rawLabel: string, ctx: LayerContext, emitted: Replacement[]): LabelHit | null {
+  const name = labelName(rawLabel);
+  if (!name) return null;
+  const contextual = resolveContextLabel(name, rawLabel, ctx, emitted);
+  if (contextual !== undefined) return contextual;
+  const key = matchConfigLabel(name, rawLabel, ctx, false);
+  return key ? { key } : null;
+}
+
+function isKnownLabel(rawLabel: string, ctx: LayerContext): boolean {
+  const name = labelName(rawLabel);
+  return name === "tai" || name === "chuc vu" || matchConfigLabel(name, rawLabel, ctx, true) !== null;
+}
+
+interface Slot {
+  start: number;
+  end: number;
+  original: string;
+}
+
+// Các `unknown` do lớp này sinh ra (chỉ `Tại`) nằm ở chỗ trống không có ngữ cảnh phụ cấp,
+// nên lớp phụ cấp (supersedesUnknown) vẫn có thể ghi đè nếu chồng lấn.
+const labelLayer: Layer = {
+  name: "label",
+  run(ctx) {
+    const { line, isFree } = ctx;
+    const text = line.text;
+    const out: Replacement[] = [];
+
+    const emit = (hit: LabelHit | null, slot: Slot | null) => {
+      if (!hit || !slot) return;
+      if (DONG_UNIT.test(text.slice(slot.end))) return; // chỗ này thuộc lớp phụ cấp
+      if (!isFree(slot.start, slot.end)) return;
+      out.push({
+        lineIndex: line.index,
+        start: slot.start,
+        end: slot.end,
+        key: hit.key,
+        source: hit.key ? "rule" : "unknown",
+        original: slot.original,
+        mode: slot.start === slot.end ? "append" : "replace",
+      });
+    };
+
+    const colons: number[] = [];
+    for (let i = text.indexOf(":"); i >= 0; i = text.indexOf(":", i + 1)) colons.push(i);
+
+    const segmentStarts = new Set(line.segments.map((s) => s.start));
+    let pending: { label: string; colon: number } | null = colons.length
+      ? { label: text.slice(0, colons[0]), colon: colons[0] }
+      : null;
+
+    // Chỗ trống của nhãn đang chờ: chuỗi chấm/[…] ở đầu đoạn, hoặc rỗng (chèn ngay sau ':').
+    const slotOf = (colon: number, from: number, lead: RegExpExecArray): Slot => {
+      const token = lead[2];
+      if (token) {
+        const start = from + lead[1].length;
+        return { start, end: start + token.length, original: token };
+      }
+      return { start: colon + 1, end: colon + 1, original: "" };
+    };
+
+    const handleTail = (from: number) => {
+      const region = text.slice(from);
+      const lead = LEADING.exec(region)!;
+      const rest = region.slice(lead[0].length);
+      if (rest.trim() === "") {
+        if (pending) emit(resolveLabel(pending.label, ctx, out), slotOf(pending.colon, from, lead));
+        return;
+      }
+      // "Tại" + chấm/[…] không có dấu ':' vẫn là nhãn kế tiếp.
+      const tai = TAI_WITH_BLANK.exec(rest.trimStart());
+      if (!tai) return;
+      if (pending) emit(resolveLabel(pending.label, ctx, out), slotOf(pending.colon, from, lead));
+      const restStart = from + lead[0].length + (rest.length - rest.trimStart().length);
+      const blankStart = restStart + tai[0].indexOf(tai[1]);
+      emit(resolveLabel("Tại", ctx, out), {
+        start: blankStart,
+        end: blankStart + tai[1].length,
+        original: tai[1],
+      });
+    };
+
+    for (let i = 0; i < colons.length; i++) {
+      const from = colons[i] + 1;
+      const next = colons[i + 1];
+      if (next === undefined) {
+        handleTail(from);
+        break;
+      }
+      const region = text.slice(from, next);
+      const lead = LEADING.exec(region)!;
+      const remainder = region.slice(lead[0].length);
+      const remainderStart = from + lead[0].length + (remainder.length - remainder.trimStart().length);
+      const label = remainder.trim();
+      if (label) {
+        // Nhãn kế tiếp bắt đầu ở ranh giới span (hoặc là nhãn đã biết) thì chỗ trống rỗng hợp lệ.
+        const valid = Boolean(lead[2]) || segmentStarts.has(remainderStart) || isKnownLabel(label, ctx);
+        if (pending && valid) emit(resolveLabel(pending.label, ctx, out), slotOf(pending.colon, from, lead));
+      }
+      pending = { label, colon: next };
+    }
+    if (colons.length === 0) handleTail(0);
     return out;
   },
 };
@@ -111,28 +281,36 @@ const allowanceLayer: Layer = {
 };
 
 // Thứ tự lớp: merge field -> nhãn -> ngày tháng -> phụ cấp (Task 6, 7 chèn vào giữa).
-const LAYERS: Layer[] = [mergeFieldLayer, allowanceLayer];
+const LAYERS: Layer[] = [mergeFieldLayer, labelLayer, allowanceLayer];
+
+function documentContext(lines: Line[]): DocContext {
+  const partyLineIndex = lines.findIndex((l) => normalize(l.text).includes("va mot ben"));
+  const article1 = lines.find((l) => /^dieu 1(?!\d)/.test(normalize(l.text)));
+  return { partyLineIndex, article1Index: article1 ? article1.index : Infinity };
+}
 
 export function runRules(lines: Line[], config: RulesConfig = rulesConfig): Replacement[] {
   const all: Replacement[] = [];
+  const doc = documentContext(lines);
+  let priorLine: Replacement[] = [];
   for (const line of lines) {
     let results: Replacement[] = [];
     const base: Range[] = [...takenRanges(line), ...tokenRanges(line.text)];
     for (const layer of LAYERS) {
-      const claimed = (): Range[] => [...base, ...results.map((r) => [r.start, r.end] as Range)];
+      const conflicts = (start: number, end: number, c: Range) =>
+        end === start ? c[0] < start && start < c[1] : overlaps([start, end], c);
       const ctx: LayerContext = {
         line,
         config,
         previous: results,
+        doc,
+        priorLine,
         isFree(start, end) {
-          const range: Range = [start, end];
-          return !claimed().some((c) => {
-            // Lớp ghi đè được phép chiếm chỗ của unknown trước đó.
-            if (layer.supersedesUnknown) {
-              const prev = results.find((r) => r.start === c[0] && r.end === c[1]);
-              if (prev && prev.source === "unknown") return false;
-            }
-            return end === start ? c[0] < start && start < c[1] : overlaps(range, c);
+          if (base.some((c) => conflicts(start, end, c))) return false;
+          return !results.some((r) => {
+            // Lớp ghi đè được phép chiếm chỗ của unknown trước đó (mọi vùng chồng lấn).
+            if (layer.supersedesUnknown && r.source === "unknown") return false;
+            return conflicts(start, end, [r.start, r.end]);
           });
         },
       };
@@ -144,7 +322,9 @@ export function runRules(lines: Line[], config: RulesConfig = rulesConfig): Repl
       }
       results = [...results, ...added];
     }
-    all.push(...results.sort((a, b) => a.start - b.start));
+    results.sort((a, b) => a.start - b.start);
+    priorLine = results;
+    all.push(...results);
   }
   return all;
 }
