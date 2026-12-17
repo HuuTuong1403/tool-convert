@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
+  clampFontSizePt,
+  getFontSizeTargets,
+  readFontSizePt,
   deleteAcrossSpans,
   deleteSelectionAcrossSpans,
   mergeSpanTexts,
@@ -109,5 +112,66 @@ describe("normalizeEditedLine", () => {
     expect(line.innerHTML).toBe(html);
     expect(sel.getRangeAt(0).startContainer).toBe(text);
     expect(sel.getRangeAt(0).startOffset).toBe(1);
+  });
+});
+
+describe("clampFontSizePt", () => {
+  it("giới hạn [4, 72], làm tròn 0.5, NaN trả null", () => {
+    expect(clampFontSizePt(3)).toBe(4);
+    expect(clampFontSizePt(80)).toBe(72);
+    expect(clampFontSizePt(12.3)).toBe(12.5);
+    expect(clampFontSizePt(NaN)).toBeNull();
+  });
+});
+
+describe("readFontSizePt", () => {
+  it("đọc pt trực tiếp, đổi px sang pt", () => {
+    const el = document.createElement("span");
+    document.body.appendChild(el); // computed style cần element nằm trong document
+    el.style.fontSize = "11pt";
+    expect(readFontSizePt(el)).toBe(11);
+    el.style.fontSize = "16px";
+    expect(readFontSizePt(el)).toBe(12);
+  });
+});
+
+describe("getFontSizeTargets", () => {
+  const setup = () => {
+    const root = document.createElement("div");
+    root.innerHTML =
+      "<p><span>một</span><span>hai</span><span></span><span>ba</span></p>";
+    document.body.appendChild(root);
+    const spans = Array.from(root.querySelectorAll("span"));
+    return { root, spans };
+  };
+
+  it("range collapse trả span chứa con trỏ", () => {
+    const { root, spans } = setup();
+    const range = document.createRange();
+    range.setStart(spans[1].firstChild!, 1);
+    range.collapse(true);
+    expect(getFontSizeTargets(range, root)).toEqual([spans[1]]);
+  });
+
+  it("range trải nhiều span, bỏ span rỗng", () => {
+    const { root, spans } = setup();
+    const range = document.createRange();
+    range.setStart(spans[0].firstChild!, 0);
+    range.setEnd(spans[3].firstChild!, 2);
+    expect(getFontSizeTargets(range, root)).toEqual([
+      spans[0],
+      spans[1],
+      spans[3],
+    ]);
+  });
+
+  it("không có span thì rơi về phần tử đích", () => {
+    const root = document.createElement("div");
+    root.innerHTML = "<p>xin chào</p>";
+    const p = root.querySelector("p")!;
+    const range = document.createRange();
+    range.setStart(p.firstChild!, 1);
+    range.collapse(true);
+    expect(getFontSizeTargets(range, root)).toEqual([p]);
   });
 });

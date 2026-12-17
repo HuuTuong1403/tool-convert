@@ -42,7 +42,7 @@ export const pxToPt = (px: number) => px * 0.75;
 export function findTargetElement(
   node: Node | null,
   root: HTMLElement | null,
-  extraTags: string[] = []
+  extraTags: string[] = [],
 ): HTMLElement | null {
   if (!node || !root) return null;
 
@@ -63,6 +63,50 @@ export function findTargetElement(
   return null;
 }
 
+// Giới hạn cỡ chữ trong [4, 72]pt, làm tròn đến 0.5; không phải số thì trả null
+export function clampFontSizePt(n: number): number | null {
+  if (Number.isNaN(n)) return null;
+  const clamped = Math.min(72, Math.max(4, n));
+  return Math.round(clamped * 2) / 2;
+}
+
+// Đọc cỡ chữ (pt) của phần tử: ưu tiên style inline đuôi pt, không thì đổi từ computed (px)
+export function readFontSizePt(el: HTMLElement): number {
+  const inline = el.style.fontSize;
+  if (inline.endsWith("pt")) {
+    const value = parseFloat(inline);
+    if (!Number.isNaN(value)) return value;
+  }
+  const px = parseFloat(getComputedStyle(el).fontSize);
+  return Math.round(pxToPt(px) * 2) / 2;
+}
+
+// Các phần tử cần đổi cỡ chữ: mọi span có chữ trong vùng chọn, hoặc span chứa con trỏ
+export function getFontSizeTargets(
+  range: Range,
+  root: HTMLElement,
+): HTMLElement[] {
+  if (!range.collapsed) {
+    const spans = Array.from(root.querySelectorAll("span")).filter(
+      (span) => range.intersectsNode(span) && (span.textContent ?? "") !== "",
+    );
+    if (spans.length) return spans as HTMLElement[];
+  } else {
+    let node: Node | null = range.startContainer;
+    while (node && node !== root) {
+      if (
+        node.nodeType === Node.ELEMENT_NODE &&
+        (node as Element).tagName === "SPAN"
+      ) {
+        return [node as HTMLElement];
+      }
+      node = node.parentNode;
+    }
+  }
+  const target = findTargetElement(range.commonAncestorContainer, root);
+  return target ? [target] : [];
+}
+
 export function getTextNodes(root: Node): Text[] {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
@@ -77,9 +121,10 @@ export function getTextNodes(root: Node): Text[] {
 }
 
 function closestBlock(node: Node, root: HTMLElement): HTMLElement {
-  let element = node.nodeType === Node.ELEMENT_NODE
-    ? (node as HTMLElement)
-    : node.parentElement;
+  let element =
+    node.nodeType === Node.ELEMENT_NODE
+      ? (node as HTMLElement)
+      : node.parentElement;
 
   while (element && element !== root) {
     if (element.matches(BLOCK_SELECTOR)) return element;
@@ -92,7 +137,7 @@ function closestBlock(node: Node, root: HTMLElement): HTMLElement {
 // Chuyển vị trí caret (có thể đang trỏ vào element) về text node tương ứng
 function resolveCaretTextNode(
   container: Node,
-  offset: number
+  offset: number,
 ): { node: Text; offset: number } | null {
   if (container.nodeType === Node.TEXT_NODE) {
     return { node: container as Text, offset };
@@ -113,12 +158,15 @@ function resolveCaretTextNode(
 
   return atOffset
     ? { node: inner[0], offset: 0 }
-    : { node: inner[inner.length - 1], offset: inner[inner.length - 1].data.length };
+    : {
+        node: inner[inner.length - 1],
+        offset: inner[inner.length - 1].data.length,
+      };
 }
 
 function locateOffset(
   nodes: Text[],
-  target: number
+  target: number,
 ): { node: Text; offset: number } | null {
   let consumed = 0;
 
@@ -141,7 +189,7 @@ function locateOffset(
 export function findTokenRangeAtCaret(
   root: HTMLElement,
   container: Node,
-  offset: number
+  offset: number,
 ): Range | null {
   const caret = resolveCaretTextNode(container, offset);
   if (!caret) return null;
@@ -190,7 +238,7 @@ export function findTokenRangeAtCaret(
  */
 export function getSelectedLineNodes(
   range: Range,
-  root: HTMLElement
+  root: HTMLElement,
 ): { parent: HTMLElement; nodes: ChildNode[] } | null {
   if (range.collapsed) return null;
 
@@ -212,13 +260,13 @@ export function getSelectedLineNodes(
 
   const nodes = children.slice(
     selectedIndexes[0],
-    selectedIndexes[selectedIndexes.length - 1] + 1
+    selectedIndexes[selectedIndexes.length - 1] + 1,
   );
 
   const lineCount = nodes.filter(
     (node) =>
       node.nodeType === Node.ELEMENT_NODE &&
-      LINE_TAGS.includes((node as HTMLElement).tagName)
+      LINE_TAGS.includes((node as HTMLElement).tagName),
   ).length;
 
   if (lineCount < 2) return null;
@@ -261,7 +309,7 @@ export function caretRangeFromPoint(x: number, y: number): Range | null {
 export function findTemplateSpan(
   block: HTMLElement,
   caretIndex: number,
-  root: HTMLElement
+  root: HTMLElement,
 ): { span: HTMLElement; sameBlock: boolean } | null {
   const children = Array.from(block.childNodes);
   const limit = Math.min(caretIndex, children.length);
@@ -343,7 +391,7 @@ function firstNonEmptyText(span: HTMLElement): Text | null {
 
 function siblingSpan(
   span: HTMLElement,
-  direction: "backward" | "forward"
+  direction: "backward" | "forward",
 ): HTMLElement | null {
   let sibling =
     direction === "backward"
@@ -366,7 +414,7 @@ function siblingSpan(
 export function deleteAcrossSpans(
   root: HTMLElement,
   range: Range,
-  direction: "backward" | "forward"
+  direction: "backward" | "forward",
 ): Range | null {
   if (!range.collapsed || !root.contains(range.startContainer)) return null;
 
@@ -421,7 +469,7 @@ export function deleteAcrossSpans(
  */
 export function deleteSelectionAcrossSpans(
   root: HTMLElement,
-  range: Range
+  range: Range,
 ): Range | null {
   if (range.collapsed || !root.contains(range.commonAncestorContainer)) {
     return null;
@@ -433,7 +481,7 @@ export function deleteSelectionAcrossSpans(
 
   // Chỉ lấy span cấp ngoài (không lấy span lồng bên trong .awspan)
   const spans = Array.from(root.querySelectorAll<HTMLElement>("span")).filter(
-    (el) => !el.parentElement?.closest("span") && range.intersectsNode(el)
+    (el) => !el.parentElement?.closest("span") && range.intersectsNode(el),
   );
   if (spans.length < 2) return null;
 
@@ -471,7 +519,7 @@ export function getCaretCharOffset(line: HTMLElement): number | null {
 /** Đặt lại caret thu gọn tại offset ký tự trong `line`. Trả về range đã đặt. */
 export function setCaretCharOffset(
   line: HTMLElement,
-  offset: number
+  offset: number,
 ): Range | null {
   const target = locateOffset(getTextNodes(line), offset);
   const selection = document.getSelection();
@@ -491,7 +539,10 @@ function spanNeedsNormalize(span: HTMLElement): boolean {
   if (span.querySelector(STRAY_SPAN)) return true;
   if ((span.lastChild as Element | null)?.tagName === "BR") return true;
   for (let n = span.firstChild; n; n = n.nextSibling) {
-    if (n.nodeType === Node.TEXT_NODE && n.nextSibling?.nodeType === Node.TEXT_NODE) {
+    if (
+      n.nodeType === Node.TEXT_NODE &&
+      n.nextSibling?.nodeType === Node.TEXT_NODE
+    ) {
       return true;
     }
   }
