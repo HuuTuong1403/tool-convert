@@ -51,23 +51,27 @@ Thư mục `eval/cases/<YYYYMMDD-HHmmss>-<slug>/`:
 
 ### 4.2 Luồng dữ liệu
 
-- `/api/convert` và `/api/format-html` trả thêm `rawHtml` (chuỗi đã đưa vào `processHtml`). Nhánh `formatOnly` không trả.
-- `page.tsx` lưu `rawHtml` vào `htmlData` và truyền cho `HTMLEditor` qua prop `rawHtml?: string`, cùng `sourceName` (tên file gốc, hoặc `"html-input"` ở chế độ dán HTML).
+- Response **không** gửi lại HTML thô (tránh nhân đôi dung lượng: HTML thô của GroupDocs có thể nặng vài chục MB vì ảnh base64).
+  - `/api/convert` trả thêm `rawFile`: tên file (basename) HTML thô đã lưu trong `uploads/` (chuỗi đã đưa vào `processHtml`).
+  - `/api/format-html` không trả thêm gì; client tự giữ đúng HTML đã gửi lên làm `rawHtml`.
+- `page.tsx` lưu `rawFile` (convert) hoặc `rawHtml` (dán HTML) vào `htmlData` và truyền cho `HTMLEditor`, cùng `sourceName` (tên file gốc, hoặc `"html-input"` ở chế độ dán HTML).
 - Nút "Lưu làm mẫu chấm điểm" đặt cạnh nút Download.
-- Bấm nút: `POST /api/eval-case` với `{ rawHtml, finalHtml, company, isAppendix, sourceName }`.
+- Bấm nút: `POST /api/eval-case` với `{ rawHtml | rawFile, finalHtml, company, isAppendix, sourceName }`.
 
 ### 4.3 Route `POST /api/eval-case`
 
 - `company` không hợp lệ → 400 `{ error: "Vui lòng chọn công ty (acacy | spiral)" }`.
-- `rawHtml` hoặc `finalHtml` rỗng → 400 `{ error: "Thiếu HTML để lưu mẫu" }`.
+- Có `rawHtml` thì dùng `rawHtml`. Nếu không, `rawFile` phải là tên file trần (không `/`, `\`, `..`, không đường dẫn tuyệt đối, `path.basename(x) === x`) và file phải có trong `uploads/`; sai → 400 `{ error: "File HTML gốc không hợp lệ hoặc không còn trong uploads/" }`.
+- Không có HTML thô hoặc `finalHtml` rỗng → 400 `{ error: "Thiếu HTML để lưu mẫu" }`.
 - Thành công → 200 `{ dir: "eval/cases/<tên thư mục>" }`.
 - Hai lần lưu trong cùng giây trùng tên thư mục → thêm hậu tố `-2`, `-3`.
 
 ### 4.4 Xử lý ở editor
 
-- Không có `rawHtml` → nút disabled, title "Chỉ lưu được mẫu vừa convert hoặc vừa nhập HTML".
+- Không có `rawHtml` lẫn `rawFile` → nút disabled, title "Chỉ lưu được mẫu vừa convert hoặc vừa nhập HTML".
 - `finalHtml` (trước khi strip) còn N marker `data-autokey="unknown"` → `confirm("Còn N chỗ chưa gắn key, vẫn lưu?")`.
-- Lưu xong → `alert("Đã lưu mẫu: <dir>")`; lỗi → `alert` kèm thông báo lỗi.
+- Đang gửi request → nút disabled ("Đang lưu mẫu..."), bấm đôi không lưu hai mẫu.
+- Lưu xong → `alert("Đã lưu mẫu: <dir>")`; lỗi → `alert("Không lưu được mẫu: <error>: <details>")` theo `error` / `details` server trả về.
 
 ## 5. Phần 2 — Eval
 
@@ -112,7 +116,15 @@ Nguồn của lỗi **thiếu** là `null`; của **đúng / sai / thừa** là 
 
 ### 6.1 Nhãn
 
-`labelBefore(prefix)` chuyển từ `tests/helpers/pipeline.ts` sang `src/lib/autoKey/eval/label.ts` (test helper import lại từ đây): tối đa 4 từ đứng ngay trước key, bỏ `{{...}}`, `:` và số mục, rồi `normalize`.
+`labelOf(prefix)` (`src/lib/autoKey/eval/label.ts`) trả **đúng chuỗi nhãn mà runtime đem so với `pattern`**, không cắt số từ:
+
+- bỏ đuôi (khoảng trắng, `:`, chuỗi chấm / `[…]`);
+- chỉ giữ phần sau `:` hoặc `}}` gần nhất (không lấy chữ của trường trước), bỏ chỗ trống còn sót;
+- rồi `labelName` (`src/lib/autoKey/normalize.ts`): `normalize` và bỏ số mục. `rules.ts` dùng chung hàm này, nên nhãn eval và nhãn runtime không lệch nhau.
+
+Ví dụ "Địa chỉ thường trú của người lao động: ……" → `dia chi thuong tru cua nguoi lao dong` (không phải 4 từ cuối `cua nguoi lao dong`, vốn làm luật mới không bao giờ khớp dòng gốc mà lại khớp nhầm "Của người lao động: ……").
+
+Golden test (`tests/helpers/pipeline.ts`) vẫn giữ `labelBefore` 4 từ riêng của nó.
 
 ### 6.2 Phân loại đề xuất
 
@@ -131,13 +143,15 @@ Cờ `--min N` (mặc định 1): nhóm có ít hơn N lần gặp bị bỏ kh�
 
 1. Giữ nội dung gốc của `key_rules.json`.
 2. Ghi đề xuất **Áp dụng** và **Phụ cấp**:
-   - **Áp dụng**: có mục `labels` cùng key → nối `|^nhãn$` vào `pattern` của mục đầu tiên; chưa có → thêm mục `{ "pattern": "^nhãn$", "key": key }` vào cuối.
+   - **Áp dụng**: nhánh `^nhãn$` đã có trong một mục cùng key → bỏ qua (cùng nhãn đề xuất cho cả hai công ty chỉ thêm một lần); có mục `labels` cùng key → nối `|^nhãn$` vào `pattern` của mục đầu tiên; chưa có → thêm mục `{ "pattern": "^nhãn$", "key": key }` vào cuối.
    - **Phụ cấp**: thêm cặp vào `allowanceSynonyms[company]`.
    - Ghi `JSON.stringify(rules, null, 2) + "\n"`, giữ thứ tự sẵn có.
-3. Kiểm tra lại: chạy `validateRules` trên nội dung mới (trong process mới, vì config nạp lúc import). Lỗi → khôi phục file gốc, in lỗi, thoát 1.
-4. Chạy lại eval chỉ-luật. Precision tổng giảm (hơn 0.001) → thử bỏ từng đề xuất một để tìm đề xuất làm giảm, in ra, khôi phục file gốc. Ngược lại giữ file và in điểm trước / sau.
+3. Kiểm tra lại: nội dung mới được ghi ra **file tạm** (`os.tmpdir()`), không ghi file luật thật. Process con chạy `validateRules` + eval trên file tạm (qua `AUTOKEY_RULES_PATH`). Lỗi → in lỗi, thoát 1, file thật giữ nguyên.
+4. Precision tổng giảm (hơn 0.001) → thử bỏ từng đề xuất một (cũng trên file tạm) để tìm đề xuất làm giảm, in ra; file thật giữ nguyên. Ngược lại ghi file luật thật **một lần** và in điểm trước / sau. File tạm luôn bị xoá (`finally`).
 
-Để eval sau `--apply` dùng luật mới, bước 3–4 chạy trong process con (`tsx scripts/eval-autokey.ts --json`), vì `config.ts` nạp `key_rules.json` lúc import.
+Eval chạy trong process con (`tsx scripts/eval-autokey.ts --json`) vì `config.ts` nạp luật lúc import. Nhờ dùng file tạm, `--apply` bị ngắt giữa chừng không để lại luật chưa kiểm tra trong `key_rules.json`.
+
+`--rules <path>` chỉ để khẳng định file luật: nếu nó khác file process cha đã nạp (`AUTOKEY_RULES_PATH` hoặc `key_rules.json` mặc định) → báo lỗi, thoát 1 (tránh "trước" và "sau" tính trên hai bộ luật khác nhau).
 
 ### 6.4 Đầu ra
 
@@ -148,7 +162,7 @@ Console theo từng nhóm (mỗi đề xuất: nhãn → key, company, số lầ
 ```
 eval/                         # git-ignore cases/ và reports/
 src/lib/autoKey/eval/
-  label.ts                    # labelBefore
+  label.ts                    # labelOf, colonLabels (nhãn đầy đủ, dùng labelName của runtime)
   skeleton.ts                 # lineSkeleton, dice
   align.ts                    # alignLines
   score.ts                    # keyOccurrences, scoreCase, totals

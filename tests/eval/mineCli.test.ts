@@ -23,18 +23,22 @@ function envFor(): NodeJS.ProcessEnv {
 }
 
 function mine(...args: string[]) {
-  return spawnSync("npx", ["tsx", "scripts/mine-rules.ts", "--rules", `"${rulesFile}"`, ...args], {
-    env: envFor(),
+  return mineWith(envFor(), "--rules", `"${rulesFile}"`, ...args);
+}
+
+function mineWith(env: NodeJS.ProcessEnv, ...args: string[]) {
+  return spawnSync("npx", ["tsx", "scripts/mine-rules.ts", ...args], {
+    env,
     shell: true,
     encoding: "utf8",
   });
 }
 
-function seed() {
+function seed(label = "Tên người lao động", key = "Emp_Name") {
   process.env.EVAL_CASES_DIR = tmpCases;
   saveCase({
-    rawHtml: '<div class="awdiv"><span>Tên người lao động: ……</span></div>',
-    finalHtml: '<div class="awdiv"><span>Tên người lao động: {{Emp_Name}}</span></div>',
+    rawHtml: `<div class="awdiv"><span>${label}: ……</span></div>`,
+    finalHtml: `<div class="awdiv"><span>${label}: {{${key}}}</span></div>`,
     company: "acacy",
     isAppendix: false,
     sourceName: "mau.docx",
@@ -64,13 +68,25 @@ describe("npm run keys:mine", () => {
     expect(fs.readFileSync(rulesFile, "utf8")).toBe(before);
   }, 120_000);
 
-  it("--apply: thêm luật vào Emp_Name và recall đầy đủ", () => {
+  it("--rules khác file luật đang nạp: thoát 1, không đổi file", () => {
     seed();
+    const other = path.join(tmpRules, "khac.json");
+    fs.copyFileSync(rulesFile, other);
+    const before = fs.readFileSync(other, "utf8");
+    const r = mineWith(envFor(), "--rules", `"${other}"`, "--apply");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("--rules");
+    expect(fs.readFileSync(other, "utf8")).toBe(before);
+    expect(fs.readdirSync(tmpReports)).toEqual([]);
+  }, 120_000);
+
+  it("--apply: nhãn dài ≥ 5 từ được thêm đầy đủ và recall đầy đủ", () => {
+    seed("Địa chỉ thường trú của người lao động", "Emp_PerAddress");
     const r = mine("--apply");
     expect(r.status).toBe(0);
     const rules = JSON.parse(fs.readFileSync(rulesFile, "utf8"));
-    const entry = rules.labels.find((l: { key: string }) => l.key === "Emp_Name");
-    expect(entry.pattern).toContain("^ten nguoi lao dong$");
+    const entry = rules.labels.find((l: { key: string }) => l.key === "Emp_PerAddress");
+    expect(entry.pattern).toContain("^dia chi thuong tru cua nguoi lao dong$");
     const ev = spawnSync("npx", ["tsx", "scripts/eval-autokey.ts", "--json"], { env: envFor(), shell: true, encoding: "utf8" });
     expect(ev.status).toBe(0);
     expect(JSON.parse(ev.stdout).counts.thieu).toBe(0);

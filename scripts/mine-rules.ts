@@ -15,7 +15,7 @@ import {
   type Suggestion,
   type SuggestionKind,
 } from "@/lib/autoKey/eval/mine";
-import { applyWithCheck } from "@/lib/autoKey/eval/applyCheck";
+import { applyWithCheck, evalCandidate, loadedRulesPath, samePath, type EvalRun } from "@/lib/autoKey/eval/applyCheck";
 
 const USAGE = "Cách dùng: npm run keys:mine -- [--min <N>] [--apply] [--rules <đường dẫn>]";
 const TOLERANCE = 0.001;
@@ -69,17 +69,9 @@ function stamp(d: Date): string {
 }
 const pct = (v: number | null) => (v === null ? "-" : `${(v * 100).toFixed(1)}%`);
 
-interface EvalRun {
-  ok: boolean;
-  precision?: number | null;
-  recall?: number | null;
-  stderr?: string;
-}
-
-// Chạy eval --json ở process con (cùng env; AUTOKEY_RULES_PATH nếu có --rules).
-function runEvalChild(rulesPath: string | undefined): EvalRun {
-  const env = { ...process.env };
-  if (rulesPath) env.AUTOKEY_RULES_PATH = rulesPath;
+// Chạy eval --json ở process con với luật ứng viên (file tạm) qua AUTOKEY_RULES_PATH.
+function runEvalChild(candidatePath: string): EvalRun {
+  const env = { ...process.env, AUTOKEY_RULES_PATH: candidatePath };
   const r = spawnSync("npx", ["tsx", "scripts/eval-autokey.ts", "--json"], { env, shell: true, encoding: "utf8" });
   if (r.status !== 0) return { ok: false, stderr: r.stderr };
   try {
@@ -94,6 +86,16 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts) {
     console.log(USAGE);
+    process.exit(1);
+  }
+
+  // Luật dùng để phân loại / tính precision "trước" là luật process này đã nạp; --rules chỉ được trỏ đúng file đó.
+  const rulesPath = loadedRulesPath();
+  if (opts.rules !== undefined && !samePath(opts.rules, rulesPath)) {
+    console.error(
+      `--rules (${path.resolve(opts.rules)}) khác file luật đang nạp (${rulesPath}). ` +
+        "Đặt AUTOKEY_RULES_PATH cùng đường dẫn với --rules, hoặc bỏ --rules.",
+    );
     process.exit(1);
   }
 
@@ -132,42 +134,32 @@ async function main() {
     return;
   }
 
-  const rulesPath = path.resolve(opts.rules ?? path.join(process.cwd(), "key_rules.json"));
-  const childRules = opts.rules ? rulesPath : undefined;
+  // Luật ứng viên luôn được chấm trên file tạm; file luật thật chỉ được ghi một lần khi đã đạt.
   const original = fs.readFileSync(rulesPath, "utf8");
   const toJson = (list: Suggestion[]) => JSON.stringify(applySuggestions(JSON.parse(original), list), null, 2) + "\n";
 
-  let last: EvalRun = { ok: false };
-  const result = applyWithCheck(
-    rulesPath,
-    toJson(sel),
-    () => (last = runEvalChild(childRules)),
-    before.precision,
-  );
+  const { result, run: last } = applyWithCheck(rulesPath, toJson(sel), runEvalChild, before.precision);
 
-  if (result === "restored-invalid") {
-    console.error(last.stderr ?? "Eval lỗi sau khi áp dụng luật.");
-    console.error("Đã khôi phục key_rules.json.");
+  if (result === "invalid") {
+    console.error(last.stderr || "Eval lỗi với luật mới.");
+    console.error(`Không ghi ${rulesPath}.`);
     process.exit(1);
   }
-  if (result === "restored-drop") {
-    console.log(`Precision giảm (${pct(before.precision)} → ${pct(last.precision ?? null)}); đã khôi phục file.`);
+  if (result === "drop") {
+    console.log(`Precision giảm (${pct(before.precision)} → ${pct(last.precision ?? null)}); không ghi file luật.`);
     const base = (before.precision ?? 0) - TOLERANCE;
     for (const s of sel) {
-      const rest = sel.filter((x) => x !== s);
-      let probe: EvalRun = { ok: false };
-      // before = 2 buộc applyWithCheck luôn khôi phục file sau mỗi lần thử; ta chỉ dùng kết quả probe.
-      applyWithCheck(rulesPath, toJson(rest), () => (probe = runEvalChild(childRules)), 2);
+      // Bỏ riêng đề xuất s: nếu precision hết giảm thì s là nguyên nhân.
+      const probe = evalCandidate(toJson(sel.filter((x) => x !== s)), runEvalChild);
       if (probe.ok && (probe.precision ?? 0) >= base) {
         console.log(`Đề xuất làm giảm precision: ${s.label} → ${s.key} (${s.company})`);
       }
     }
-    fs.writeFileSync(rulesPath, original, "utf8");
     return;
   }
   console.log(`Precision: ${pct(before.precision)} → ${pct(last.precision ?? null)}`);
   console.log(`Recall: ${pct(before.recall)} → ${pct(last.recall ?? null)}`);
-  console.log("Xem thay đổi bằng git diff key_rules.json");
+  console.log(`Đã ghi ${rulesPath}. Xem thay đổi bằng git diff key_rules.json`);
 }
 
 main().catch((err) => {

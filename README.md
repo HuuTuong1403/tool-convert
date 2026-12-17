@@ -141,7 +141,7 @@ npm run keys:build
 
 1. Trong editor, sau khi sửa xong template, bấm nút lưu mẫu để lưu cặp HTML gốc / HTML đã sửa vào `eval/cases/`.
 2. `npm run eval` chấm điểm tự gắn key (chỉ luật) trên các mẫu, in precision / recall và ghi báo cáo vào `eval/reports/`. Thêm `--ai --yes` để chấm cả AI (cần `ANTHROPIC_API_KEY`).
-3. `npm run keys:mine` đề xuất luật mới từ các lỗi đã chấm; thêm `--apply` để ghi vào `key_rules.json` (tự chạy lại eval và khôi phục nếu precision giảm). Xem thay đổi bằng `git diff key_rules.json`.
+3. `npm run keys:mine` đề xuất luật mới từ các lỗi đã chấm; thêm `--apply` để ghi vào `key_rules.json` (luật mới được chấm trước trên file tạm; chỉ ghi khi eval chạy được và precision không giảm). Xem thay đổi bằng `git diff key_rules.json`.
 
 Thư mục `eval/` chứa tài liệu thật của khách hàng nên đã được git-ignore, không commit.
 
