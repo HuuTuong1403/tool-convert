@@ -1,7 +1,7 @@
 import type { Line, Replacement, RulesConfig } from "@/lib/autoKey/types";
 import { findKeyByName, findKeyByStrippedName, rulesConfig, stripAllowanceNoise } from "@/lib/autoKey/config";
 import { takenRanges } from "@/lib/autoKey/lines";
-import { normalize } from "@/lib/autoKey/normalize";
+import { labelName, normalize } from "@/lib/autoKey/normalize";
 import type { Company } from "@/lib/keyTemplate";
 
 type Range = [number, number];
@@ -78,16 +78,11 @@ const mergeFieldLayer: Layer = {
 
 // ---------- Lớp 2: nhãn + chỗ trống (§4.2) ----------
 
-const SECTION_NUMBER = /^\d+(\.\d+)*\.?\s*/;
 const BLANK_TOKEN = String.raw`(?:[….]+|\[[\s….]*\])`;
 const LEADING = new RegExp(String.raw`^(\s*)(${BLANK_TOKEN})?`);
 const TAI_WITH_BLANK = new RegExp(String.raw`^tại\s*(${BLANK_TOKEN})\s*$`, "i");
 const DONG_UNIT = /^\s*[đĐ]ồng\s*\//;
 const SECTION_1X = /^\s*[•\-–]?\s*1\.\d/;
-
-function labelName(raw: string): string {
-  return normalize(normalize(raw).replace(SECTION_NUMBER, ""));
-}
 
 interface LabelHit {
   key: string | null; // null: unknown

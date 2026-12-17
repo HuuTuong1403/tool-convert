@@ -11,10 +11,21 @@ import { parse } from "node-html-parser";
 import { autoKey } from "@/lib/autoKey";
 import { extractLines } from "@/lib/autoKey/lines";
 import { isValidKey } from "@/lib/autoKey/config";
-import { labelBefore } from "@/lib/autoKey/eval/label";
+import { normalize } from "@/lib/autoKey/normalize";
 import { stripAutoKeyMarks } from "@/lib/autoKey/strip";
 import { formatHtml } from "@/lib/formatHtml";
 import { modifyHtml } from "@/lib/modifyHtml";
+
+// Nhãn rút gọn cho golden test: tối đa 4 từ đứng ngay trước key, bỏ ":" và số mục, rồi normalize.
+// (Chỉ dùng để so cặp nhãn/key trong golden; eval/khai thác luật dùng labelOf với nhãn đầy đủ.)
+function labelBefore(prefix: string): string {
+  const words = prefix
+    .replace(/\{\{\w+\}\}/g, " ")
+    .replace(/:/g, " ")
+    .split(/\s+/)
+    .filter((w) => w !== "" && !/^\d+(\.\d+)*\.?$/.test(w));
+  return normalize(words.slice(-4).join(" "));
+}
 
 type AutoKeyOpts = Parameters<typeof autoKey>[1];
 

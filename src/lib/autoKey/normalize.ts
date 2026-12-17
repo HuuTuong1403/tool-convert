@@ -17,3 +17,13 @@ export function normalize(s: string): string {
 export function isAppendixFilename(name: string): boolean {
   return normalize(name).replace(/\s+/g, "").includes("phuluc");
 }
+
+const SECTION_NUMBER = /^\d+(\.\d+)*\.?\s*/;
+
+/**
+ * Tên nhãn dùng để so khớp luật (`key_rules.json` labels): normalize, bỏ số mục đầu nhãn.
+ * Runtime (rules.ts) và eval (eval/label.ts) dùng chung hàm này để nhãn không lệch nhau.
+ */
+export function labelName(raw: string): string {
+  return normalize(normalize(raw).replace(SECTION_NUMBER, ""));
+}

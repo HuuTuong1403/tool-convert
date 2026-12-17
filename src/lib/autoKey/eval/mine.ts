@@ -132,6 +132,8 @@ export function applySuggestions<T extends { labels: { pattern: string; key: str
   for (const s of suggestions) {
     if (s.kind === "ap-dung") {
       const part = "^" + escapeRegex(s.label) + "$";
+      // Bỏ qua nếu nhánh "^nhãn$" đã có (vd. cùng nhãn được đề xuất cho cả hai công ty).
+      if (out.labels.some((l) => l.key === s.key && l.pattern.split(/(?<!\\)\|/).includes(part))) continue;
       const entry = out.labels.find((l) => l.key === s.key);
       if (entry) entry.pattern += "|" + part;
       else out.labels.push({ pattern: part, key: s.key });

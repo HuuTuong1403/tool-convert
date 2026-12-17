@@ -16,6 +16,10 @@ import { findKeyByName, validateRules } from "@/lib/autoKey/config";
 import { getTemplateKeys, COMPANIES, type Company } from "@/lib/keyTemplate";
 import type { RulesConfig } from "@/lib/autoKey/types";
 import realRules from "../../key_rules.json";
+import { parse } from "node-html-parser";
+import { labelOf } from "@/lib/autoKey/eval/label";
+import { runRules } from "@/lib/autoKey/rules";
+import { extractLines } from "@/lib/autoKey/lines";
 
 const baseRules = (): RulesConfig => ({
   labels: [
@@ -138,6 +142,36 @@ describe("escapeRegex / applySuggestions", () => {
     expect(r.labels[2]).toEqual({ pattern: "^ngay cap$", key: "Emp_IdDate" });
     expect(r.labels).toHaveLength(3);
     expect(input).toEqual(snapshot);
+  });
+
+  it("không nối trùng nhánh đã có; cùng nhãn ở hai công ty chỉ thêm một lần", () => {
+    const r = applySuggestions(baseRules(), [
+      sug({ label: "ho va ten" }), // đã có trong pattern
+      sug({ label: "ten nguoi lao dong", company: "acacy" }),
+      sug({ label: "ten nguoi lao dong", company: "spiral" }),
+      sug({ label: "ngay cap", key: "Emp_IdDate", company: "acacy" }),
+      sug({ label: "ngay cap", key: "Emp_IdDate", company: "spiral" }),
+    ]);
+    expect(r.labels[0].pattern).toBe("^ho va ten$|^ten nguoi lao dong$");
+    expect(r.labels[2]).toEqual({ pattern: "^ngay cap$", key: "Emp_IdDate" });
+    expect(r.labels).toHaveLength(3);
+    // Áp lại lần nữa trên kết quả: không đổi gì.
+    expect(applySuggestions(r, [sug({ label: "ten nguoi lao dong" })])).toEqual(r);
+  });
+
+  it("nhãn dài ≥ 5 từ: luật khai thác gắn đúng dòng gốc, không gắn nhãn ngắn hơn", () => {
+    const fin = "Địa chỉ thường trú của người lao động: {{Emp_PerAddress}}";
+    const out = "Địa chỉ thường trú của người lao động: ……";
+    const label = labelOf(fin.slice(0, fin.indexOf("{{")));
+    expect(label).toBe("dia chi thuong tru cua nguoi lao dong");
+    const rules = baseRules();
+    const [s] = classifySuggestions({ errors: [err(label, "Emp_PerAddress", { finalLine: fin, outLine: out })], finals: [] }, rules);
+    expect(s.kind).toBe("ap-dung");
+    const next = applySuggestions(rules, [s]);
+    const keysOf = (text: string) =>
+      runRules(extractLines(parse(`<div class="awdiv"><span class="awspan">${text}</span></div>`)), "acacy", next).map((r) => r.key);
+    expect(keysOf(out)).toEqual(["Emp_PerAddress"]);
+    expect(keysOf("Của người lao động: ……")).toEqual([]);
   });
 
   it("phu-cap ghi vào allowanceSynonyms[company]", () => {

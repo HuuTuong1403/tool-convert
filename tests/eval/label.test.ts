@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { colonLabels, labelBefore, labelOf } from "@/lib/autoKey/eval/label";
+import { colonLabels, labelOf } from "@/lib/autoKey/eval/label";
+import { labelName } from "@/lib/autoKey/normalize";
 
-describe("labelBefore", () => {
-  it("lấy tối đa 4 từ cuối, bỏ số mục và key", () => {
-    expect(labelBefore("1. Họ và tên: ")).toBe("ho va ten");
-    expect(labelBefore("{{Emp_Name}} Ngày sinh")).toBe("ngay sinh");
-    expect(labelBefore("a b c d e f")).toBe("c d e f");
-  });
-});
 describe("colonLabels", () => {
   it("đánh dấu nhãn có / không có key phía sau", () => {
     expect(colonLabels("Họ tên: {{Emp_Name}} Giới tính: ……")).toEqual([
       { label: "ho ten", hasKey: true },
-      { label: "gioi tinh", hasKey: false }, // labelBefore bỏ {{...}} đứng trước
+      { label: "gioi tinh", hasKey: false }, // không lấy chữ của trường trước "}}"
     ]);
   });
 });
@@ -22,6 +16,20 @@ describe("labelOf", () => {
     expect(labelOf("Họ tên: …… Giới tính:")).toBe("gioi tinh");
     expect(labelOf("1. Họ và tên: ")).toBe("ho va ten");
     expect(labelOf("Nơi sinh ……… ")).toBe("noi sinh");
+  });
+
+  it("giữ nguyên toàn bộ nhãn dài (không cắt 4 từ), giống nhãn runtime", () => {
+    const raw = "Địa chỉ thường trú của người lao động";
+    expect(labelOf(`${raw}: `)).toBe("dia chi thuong tru cua nguoi lao dong");
+    expect(labelOf(`${raw}: `)).toBe(labelName(raw));
+  });
+
+  it("trường hợp cạnh: rỗng, chỉ có chỗ trống, [...] và số mục nhiều cấp", () => {
+    expect(labelOf("")).toBe("");
+    expect(labelOf("……: ")).toBe("");
+    expect(labelOf("{{Emp_Name}} ")).toBe("");
+    expect(labelOf("Họ tên: [……] Giới tính: ")).toBe("gioi tinh");
+    expect(labelOf("2.1. Chức danh: ")).toBe("chuc danh");
   });
 });
 describe("colonLabels (nhãn đứng sau chuỗi chấm)", () => {

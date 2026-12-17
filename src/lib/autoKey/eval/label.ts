@@ -1,28 +1,23 @@
-import { normalize } from "../normalize";
+import { labelName } from "../normalize";
 
-/** Nhãn của một token: tối đa 4 từ đứng ngay trước, bỏ ":" và số mục, rồi normalize. */
-export function labelBefore(prefix: string): string {
-  const words = prefix
-    .replace(/\{\{\w+\}\}/g, " ")
-    .replace(/:/g, " ")
-    .split(/\s+/)
-    .filter((w) => w !== "" && !/^\d+(\.\d+)*\.?$/.test(w));
-  return normalize(words.slice(-4).join(" "));
-}
+// Chỗ trống đứng trước nhãn: chuỗi chấm / gạch hoặc "[…]" (giống BLANK_TOKEN của rules.ts).
+const LEADERS = /[.…_-]{2,}|\[[\s….]*\]/g;
 
 /**
- * Nhãn của phần đứng trước một token: bỏ đuôi (khoảng trắng, chuỗi chấm, ":"),
- * chỉ giữ phần sau ":" hoặc "}}" gần nhất, bỏ chuỗi chấm còn sót, rồi labelBefore.
+ * Nhãn của phần đứng trước một token, đúng chuỗi mà runtime (rules.ts) đem so với pattern:
+ * bỏ đuôi (khoảng trắng, chuỗi chấm, ":"), chỉ giữ phần sau ":" hoặc "}}" gần nhất
+ * (không lấy chữ của trường trước), bỏ chỗ trống còn sót, rồi labelName (normalize + bỏ số mục).
  */
 export function labelOf(prefix: string): string {
   let rest = prefix;
   for (;;) {
-    const next = rest.replace(/[\s:]+$/, "").replace(/[.…_-]{2,}$/, "");
+    const next = rest.replace(/[\s:]+$/, "").replace(/(?:[.…_-]{2,}|\[[\s….]*\])$/, "");
     if (next === rest) break;
     rest = next;
   }
-  const cut = Math.max(rest.lastIndexOf(":"), rest.lastIndexOf("}}") + 1);
-  return labelBefore(rest.slice(cut + 1 > 0 && cut > 0 ? cut + 1 : 0).replace(/[.…_-]{2,}/g, " "));
+  const brace = rest.lastIndexOf("}}");
+  const cut = Math.max(rest.lastIndexOf(":") + 1, brace >= 0 ? brace + 2 : 0);
+  return labelName(rest.slice(cut).replace(LEADERS, " "));
 }
 
 /**
