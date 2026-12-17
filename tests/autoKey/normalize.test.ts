@@ -12,3 +12,11 @@ describe("normalize", () => {
     expect(normalize("Meal Allowance (month)")).toBe("meal allowance (month)");
   });
 });
+
+describe("normalize — ký tự bullet Private Use của Word", () => {
+  it("bỏ ký tự U+E000–U+F8FF (vd. bullet Wingdings U+F0A7)", () => {
+    expect(normalize("\uF0A7Sinh ngày")).toBe("sinh ngay");
+    expect(normalize("\uF0A7 Địa chỉ thường trú")).toBe("dia chi thuong tru");
+    expect(normalize("Họ\uF0B7tên")).toBe("ho ten");
+  });
+});

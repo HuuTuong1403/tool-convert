@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Download,
+  FlaskConical,
   Trash2,
   Save,
   Copy,
@@ -27,6 +28,7 @@ import {
   Square,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HoldButton } from "@/components/HoldButton";
 import {
   Card,
   CardContent,
@@ -39,8 +41,13 @@ import { Input } from "@/components/ui/input";
 import { KeyContextMenu } from "@/components/KeyContextMenu";
 import {
   caretRangeFromPoint,
+  clampFontSizePt,
+  getFontSizeTargets,
+  readFontSizePt,
+  stepFontSizes,
   findTargetElement,
   findTemplateSpan,
+  mergeWidthPlan,
   findTokenRangeAtCaret,
   deleteAcrossSpans,
   deleteSelectionAcrossSpans,
@@ -53,15 +60,31 @@ import {
 import { AutoKeyBar } from "@/components/AutoKeyBar";
 import { stripAutoKeyMarks } from "@/lib/autoKey/strip";
 import type { AutoKeyReport } from "@/lib/autoKey/types";
+import type { Company } from "@/lib/keyTemplate";
 
 interface HTMLEditorProps {
   htmlData: {
     htmlContent: string;
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
+    company?: Company | null;
+    // HTML thô để lưu mẫu: rawHtml (luồng dán HTML) hoặc rawFile (tên file convert trong uploads/)
+    rawHtml?: string;
+    rawFile?: string;
+    isAppendix?: boolean;
+    sourceName?: string;
   } | null;
   onDelete: () => void;
   onSave: (newContent: string) => void;
+}
+
+// Thông báo khi lưu mẫu thất bại: kèm lỗi chi tiết từ server (error / details) nếu có.
+function saveCaseErrorMessage(data: { error?: unknown; details?: unknown }): string {
+  const parts = ["Không lưu được mẫu"];
+  for (const v of [data.error, data.details]) {
+    if (typeof v === "string" && v && !parts.includes(v)) parts.push(v);
+  }
+  return parts.join(": ");
 }
 
 const AUTOKEY_CSS = `
@@ -81,13 +104,20 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isPreviewEditing, setIsPreviewEditing] = useState(false);
   const [customWidth, setCustomWidth] = useState("400");
-  const [customHeight, setCustomHeight] = useState("auto");
+  const [fontSize, setFontSize] = useState("13");
   const [borderWidth, setBorderWidth] = useState("1");
   const [showHtmlInput, setShowHtmlInput] = useState(false);
   const [keyMenu, setKeyMenu] = useState<{ x: number; y: number } | null>(null);
+  // Công ty dùng cho menu key: lấy từ lúc convert, không theo ô chọn hiện tại ở trang
+  const [menuCompany, setMenuCompany] = useState<Company | null>(
+    htmlData?.company ?? null,
+  );
   const [htmlInput, setHtmlInput] = useState("");
   const [debouncedHtmlInput, setDebouncedHtmlInput] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  // Đang gửi "Lưu làm mẫu chấm điểm": khoá nút để bấm đôi không lưu hai mẫu.
+  const [isSavingCase, setIsSavingCase] = useState(false);
+  const savingCaseRef = useRef(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -98,6 +128,12 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     outputFilename: "",
   };
   const currentContent = isEditing ? editedContent : htmlContent;
+
+  // Có kết quả convert mới (công ty khác) thì đồng bộ lại công ty của menu
+  const dataCompany = htmlData?.company ?? null;
+  useEffect(() => {
+    setMenuCompany(dataCompany);
+  }, [dataCompany, outputFilename]);
 
   // Đồng bộ nội dung vào preview bằng tay thay vì dangerouslySetInnerHTML.
   // React 19 so sánh prop dangerouslySetInnerHTML theo reference nên mọi
@@ -234,7 +270,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       const tokenRange = findTokenRangeAtCaret(
         root,
         range.startContainer,
-        range.startOffset
+        range.startOffset,
       );
       if (tokenRange) applyRange(tokenRange);
     });
@@ -258,7 +294,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
           insideSelection =
             current.comparePoint(
               caretRange.startContainer,
-              caretRange.startOffset
+              caretRange.startOffset,
             ) === 0;
         } catch {
           insideSelection = false;
@@ -275,7 +311,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
       setKeyMenu({ x: event.clientX, y: event.clientY });
     },
-    [isPreviewEditing, applyRange, getActiveRange]
+    [isPreviewEditing, applyRange, getActiveRange],
   );
 
   // Chèn {{key}} vào vị trí caret. Nếu vị trí đó chưa có element thì tạo
@@ -351,7 +387,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
         // Đặt key ngay sau span mẫu trên cùng dòng
         const templateLeft = parseFloat(template.span.style.left) || 0;
         const templateWidth = pxToPt(
-          template.span.getBoundingClientRect().width
+          template.span.getBoundingClientRect().width,
         );
         element.style.left = `${Math.round(templateLeft + templateWidth)}pt`;
       }
@@ -362,7 +398,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       nextRange.collapse(false);
       applyRange(nextRange);
     },
-    [getActiveRange, applyRange]
+    [getActiveRange, applyRange],
   );
 
   // Debounce HTML input to improve performance
@@ -458,6 +494,46 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     URL.revokeObjectURL(url);
   };
 
+  // Lưu HTML gốc + HTML đã sửa làm mẫu chấm điểm (eval case)
+  const handleSaveEvalCase = async () => {
+    if ((!htmlData?.rawHtml && !htmlData?.rawFile) || !htmlData.company) return;
+    if (savingCaseRef.current) return;
+    const html = getLatestHtml();
+    const unknownCount = (html.match(/data-autokey="unknown"/g) ?? []).length;
+    if (
+      unknownCount > 0 &&
+      !confirm(`Còn ${unknownCount} chỗ chưa gắn key, vẫn lưu?`)
+    ) {
+      return;
+    }
+    savingCaseRef.current = true;
+    setIsSavingCase(true);
+    try {
+      const res = await fetch("/api/eval-case", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(htmlData.rawHtml ? { rawHtml: htmlData.rawHtml } : { rawFile: htmlData.rawFile }),
+          finalHtml: stripAutoKeyMarks(html),
+          company: htmlData.company,
+          isAppendix: htmlData.isAppendix ?? false,
+          sourceName: htmlData.sourceName ?? htmlData.outputFilename,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        alert(`Đã lưu mẫu: ${data.dir}`);
+      } else {
+        alert(saveCaseErrorMessage(data));
+      }
+    } catch (error) {
+      alert(saveCaseErrorMessage({ details: error instanceof Error ? error.message : undefined }));
+    } finally {
+      savingCaseRef.current = false;
+      setIsSavingCase(false);
+    }
+  };
+
   const handleCopyToClipboard = async () => {
     try {
       await navigator.clipboard.writeText(await getExportHtml());
@@ -473,7 +549,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
     const targetElement = findTargetElement(
       range.commonAncestorContainer,
-      previewRef.current
+      previewRef.current,
     );
 
     if (targetElement) {
@@ -490,13 +566,13 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
   // div.awdiv để dịch chuyển cùng nhau thay vì làm lệch cả thẻ cha.
   const handleMove = (
     axis: "left" | "top",
-    direction: "increase" | "decrease"
+    direction: "increase" | "decrease",
   ) => {
     const root = previewRef.current;
-    if (!root) return;
+    if (!root) return false;
 
     const range = getActiveRange();
-    if (!range) return;
+    if (!range) return false;
 
     const step = 5; // Bước tăng giảm 5pt mỗi lần
     const delta = direction === "increase" ? step : -step;
@@ -541,8 +617,12 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       return;
     }
 
-    const targetElement = findTargetElement(range.commonAncestorContainer, root);
-    if (targetElement) moveBy(targetElement);
+    const targetElement = findTargetElement(
+      range.commonAncestorContainer,
+      root,
+    );
+    if (!targetElement) return false;
+    moveBy(targetElement);
   };
 
   const handleLeftPosition = (direction: "increase" | "decrease") =>
@@ -587,7 +667,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
         // Chèn nội dung đã loại bỏ thẻ <b>
         range.insertNode(
           tempDiv.firstChild ||
-            document.createTextNode(tempDiv.textContent || "")
+            document.createTextNode(tempDiv.textContent || ""),
         );
       } else {
         // Nếu chưa có thẻ <b>, tạo thẻ <b> mới
@@ -616,7 +696,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     const targetElement = findTargetElement(
       range.commonAncestorContainer,
       previewRef.current,
-      ["EM", "I"]
+      ["EM", "I"],
     );
 
     if (targetElement) {
@@ -633,7 +713,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
     const targetElement = findTargetElement(
       range.commonAncestorContainer,
-      previewRef.current
+      previewRef.current,
     );
 
     if (targetElement) {
@@ -675,7 +755,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
     const targetElement = findTargetElement(
       range.commonAncestorContainer,
-      previewRef.current
+      previewRef.current,
     );
 
     if (targetElement) {
@@ -707,54 +787,54 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
   const handleWidthAdjust = (direction: "increase" | "decrease") => {
     const range = getActiveRange();
-    if (!range) return;
+    if (!range) return false;
 
     const step = 2; // Bước tăng giảm 2pt mỗi lần
 
     const targetElement = findTargetElement(
       range.commonAncestorContainer,
-      previewRef.current
+      previewRef.current,
     );
 
-    if (targetElement) {
-      // Lưu background cũ
-      const originalBackground = "transparent";
+    if (!targetElement) return false;
 
-      // Lấy giá trị width hiện tại, nếu chưa set thì đo từ chính thẻ đó
-      const currentWidth =
-        parseFloat(targetElement.style.width) ||
-        Math.round(targetElement.getBoundingClientRect().width * 0.75);
+    // Lưu background cũ
+    const originalBackground = "transparent";
 
-      const newWidth =
-        direction === "increase"
-          ? currentWidth + step
-          : Math.max(50, currentWidth - step); // Minimum width 50pt
+    // Lấy giá trị width hiện tại, nếu chưa set thì đo từ chính thẻ đó
+    const currentWidth =
+      parseFloat(targetElement.style.width) ||
+      Math.round(targetElement.getBoundingClientRect().width * 0.75);
 
-      targetElement.style.width = `${newWidth}pt`;
-      targetElement.style.whiteSpace = "pre-line";
-      targetElement.style.lineHeight = "1.2";
-      if (targetElement.tagName === "SPAN") {
-        targetElement.style.display = "inline-block";
-      }
+    const newWidth =
+      direction === "increase"
+        ? currentWidth + step
+        : Math.max(50, currentWidth - step); // Minimum width 50pt
 
-      // Thêm background mờ tạm thời với màu khác nhau tùy theo hướng
-      const backgroundColor =
-        direction === "increase"
-          ? "rgba(34, 197, 94, 0.15)" // Xanh lá nhạt cho tăng
-          : "rgba(239, 68, 68, 0.15)"; // Đỏ nhạt cho giảm
-
-      targetElement.style.backgroundColor = backgroundColor;
-      targetElement.style.transition = "background-color 0.2s ease";
-
-      // Xóa background sau 1 giây
-      setTimeout(() => {
-        targetElement.style.backgroundColor = originalBackground;
-        // Xóa transition sau khi hoàn thành
-        setTimeout(() => {
-          targetElement.style.transition = "";
-        }, 200);
-      }, 1000);
+    targetElement.style.width = `${newWidth}pt`;
+    targetElement.style.whiteSpace = "pre-line";
+    targetElement.style.lineHeight = "1.2";
+    if (targetElement.tagName === "SPAN") {
+      targetElement.style.display = "inline-block";
     }
+
+    // Thêm background mờ tạm thời với màu khác nhau tùy theo hướng
+    const backgroundColor =
+      direction === "increase"
+        ? "rgba(34, 197, 94, 0.15)" // Xanh lá nhạt cho tăng
+        : "rgba(239, 68, 68, 0.15)"; // Đỏ nhạt cho giảm
+
+    targetElement.style.backgroundColor = backgroundColor;
+    targetElement.style.transition = "background-color 0.2s ease";
+
+    // Xóa background sau 1 giây
+    setTimeout(() => {
+      targetElement.style.backgroundColor = originalBackground;
+      // Xóa transition sau khi hoàn thành
+      setTimeout(() => {
+        targetElement.style.transition = "";
+      }, 200);
+    }, 1000);
   };
 
   const handleMergeSpans = () => {
@@ -794,7 +874,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
     // Lấy tất cả các thẻ span con của div cha
     const allSpans = Array.from(parentDiv.children).filter(
-      (child) => child.tagName === "SPAN"
+      (child) => child.tagName === "SPAN",
     ) as HTMLElement[];
 
     // Tìm vị trí của span hiện tại
@@ -851,7 +931,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       const onlyText = spansToMerge.every((span) => span.children.length === 0);
       if (onlyText) {
         currentSpan.textContent = mergeSpanTexts(
-          spansToMerge.map((span) => span.textContent ?? "")
+          spansToMerge.map((span) => span.textContent ?? ""),
         );
       } else {
         for (let i = 1; i < spansToMerge.length; i++) {
@@ -880,6 +960,37 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
         spansToMerge[i].remove();
       }
 
+      // Đo độ rộng nội dung (không xuống dòng) rồi set width (pt) cho div cha.
+      // Chỗ trống = mép phải awpage − mép trái thẻ span bắt đầu gộp; nội dung dài hơn
+      // thì width = chỗ trống + white-space: pre-line.
+      const prevWS = parentDiv.style.whiteSpace;
+      parentDiv.style.whiteSpace = "nowrap";
+      let measuredPx = 0;
+      let startLeftPx = 0;
+      try {
+        const measureRange = document.createRange();
+        measureRange.selectNodeContents(parentDiv);
+        measuredPx = measureRange.getBoundingClientRect().width;
+        // Đo khi chưa xuống dòng: span nhiều dòng có khung bao bắt đầu từ mép div
+        startLeftPx = currentSpan.getBoundingClientRect().left;
+      } finally {
+        parentDiv.style.whiteSpace = prevWS;
+      }
+      if (measuredPx > 0) {
+        const page = parentDiv.closest(".awpage");
+        const maxPt = page
+          ? pxToPt(
+              page.getBoundingClientRect().right - startLeftPx,
+            )
+          : Infinity;
+        const plan = mergeWidthPlan(measuredPx, parentDiv.style.width, maxPt);
+        if (plan.width !== null) {
+          parentDiv.style.width = `${plan.width}pt`;
+          setCustomWidth(String(plan.width));
+        }
+        if (plan.wrap) parentDiv.style.whiteSpace = "pre-line";
+      }
+
       // Đặt con trỏ chuột vào cuối span đã gộp
       const newRange = document.createRange();
       newRange.selectNodeContents(currentSpan);
@@ -891,42 +1002,6 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     }
   };
 
-  const handleAddBrackets = () => {
-    if (!previewRef.current) return;
-
-    try {
-      // Lấy toàn bộ nội dung HTML
-      const htmlContent = previewRef.current.innerHTML;
-
-      // Tìm và thêm dấu ngoặc nhọn kép cho các từ có dấu gạch dưới bắt đầu bằng Emp hoặc Insal
-      const modifiedHtml = htmlContent.replace(
-        /\b(Emp|Insal)\w*_\w*\b/g,
-        (match) => {
-          return `{{${match}}}`;
-        }
-      );
-
-      if (modifiedHtml === htmlContent) {
-        alert(
-          "Không tìm thấy từ nào có dấu gạch dưới và bắt đầu bằng 'Emp' hoặc 'Insal' trong toàn bộ nội dung"
-        );
-        return;
-      }
-
-      // Cập nhật toàn bộ nội dung HTML
-      previewRef.current.innerHTML = modifiedHtml;
-
-      // Thông báo thành công
-      const count = (modifiedHtml.match(/\{\{[^}]+\}\}/g) || []).length;
-      alert(
-        `Đã thêm dấu ngoặc nhọn kép cho ${count} từ trong toàn bộ nội dung`
-      );
-    } catch (error) {
-      console.error("Error adding brackets:", error);
-      alert("Có lỗi khi thêm dấu ngoặc nhọn kép, vui lòng thử lại");
-    }
-  };
-
   // Handle border toggle
   const handleToggleBorder = useCallback(() => {
     const range = getActiveRange();
@@ -934,7 +1009,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
     const targetElement = findTargetElement(
       range.commonAncestorContainer,
-      previewRef.current
+      previewRef.current,
     );
 
     if (targetElement) {
@@ -953,114 +1028,53 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     }
   }, [borderWidth, getActiveRange]);
 
-  // Handle custom height
-  const handleCustomHeight = useCallback(() => {
-    const range = getActiveRange();
-    if (!range) return;
+  // Đặt cỡ chữ (pt) cho các span trong vùng chọn; trả false khi không làm gì để HoldButton dừng lặp
+  const applyFontSize = useCallback(
+    (pt: number): boolean => {
+      const root = previewRef.current;
+      const range = getActiveRange();
+      if (!root || !range) return false;
 
-    const heightValue =
-      customHeight === "auto" ? "auto" : `${parseInt(customHeight)}pt`;
-    if (
-      customHeight !== "auto" &&
-      (isNaN(parseInt(customHeight)) || parseInt(customHeight) <= 0)
-    ) {
-      alert("Vui lòng nhập giá trị chiều cao hợp lệ (số dương hoặc 'auto')");
+      const targets = getFontSizeTargets(range, root);
+      if (!targets.length) return false;
+
+      // Giữ lại range cũ rồi chọn lại sau khi đổi style
+      const saved = range.cloneRange();
+      targets.forEach((el) => {
+        el.style.fontSize = `${pt}pt`;
+      });
+      applyRange(saved);
+      return true;
+    },
+    [getActiveRange, applyRange],
+  );
+
+  const handleCustomFontSize = useCallback(() => {
+    const pt = clampFontSizePt(parseFloat(fontSize));
+    if (pt === null) {
+      alert("Vui lòng nhập cỡ chữ hợp lệ (4–72pt)");
       return;
     }
+    if (applyFontSize(pt)) setFontSize(pt.toString());
+  }, [fontSize, applyFontSize]);
 
-    const targetElement = findTargetElement(
-      range.commonAncestorContainer,
-      previewRef.current
-    );
-
-    if (targetElement) {
-      const originalBackground =
-        targetElement.style.backgroundColor || "transparent";
-
-      // Set custom height and styles
-      targetElement.style.height = heightValue;
-      if (targetElement.tagName === "SPAN") {
-        targetElement.style.display = "inline-block";
-      }
-
-      // Visual feedback
-      targetElement.style.backgroundColor = "rgba(34, 197, 94, 0.15)";
-      targetElement.style.transition = "background-color 0.3s ease";
-
-      setTimeout(() => {
-        targetElement.style.backgroundColor = originalBackground;
-        setTimeout(() => {
-          targetElement.style.transition = "";
-        }, 300);
-      }, 1500);
-    }
-  }, [customHeight, getActiveRange]);
-
-  // Handle dimension adjustment
-  const handleDimensionAdjust = useCallback(
-    (dimension: "width" | "height", direction: "increase" | "decrease") => {
+  // Tăng/giảm 0.5pt cho từng phần tử đích theo cỡ riêng; ô số lấy theo đích đầu tiên
+  const handleFontSizeStep = useCallback(
+    (direction: "increase" | "decrease"): boolean => {
+      const root = previewRef.current;
       const range = getActiveRange();
-      if (!range) return;
+      if (!root || !range) return false;
 
-      const step = 5; // 5pt step
+      const targets = getFontSizeTargets(range, root);
+      if (!targets.length) return false;
 
-      const targetElement = findTargetElement(
-        range.commonAncestorContainer,
-        previewRef.current
-      );
-
-      if (targetElement) {
-        const originalBackground =
-          targetElement.style.backgroundColor || "transparent";
-
-        if (dimension === "width") {
-          const currentWidth =
-            parseFloat(targetElement.style.width) ||
-            Math.round(targetElement.getBoundingClientRect().width * 0.75);
-
-          const newWidth =
-            direction === "increase"
-              ? currentWidth + step
-              : Math.max(50, currentWidth - step);
-
-          targetElement.style.width = `${newWidth}pt`;
-          setCustomWidth(newWidth.toString());
-        } else {
-          const currentHeight =
-            parseFloat(targetElement.style.height) ||
-            Math.round(targetElement.getBoundingClientRect().height * 0.75);
-
-          const newHeight =
-            direction === "increase"
-              ? currentHeight + step
-              : Math.max(20, currentHeight - step);
-
-          targetElement.style.height = `${newHeight}pt`;
-          setCustomHeight(newHeight.toString());
-        }
-
-        if (targetElement.tagName === "SPAN") {
-          targetElement.style.display = "inline-block";
-        }
-
-        // Visual feedback
-        const backgroundColor =
-          direction === "increase"
-            ? "rgba(34, 197, 94, 0.15)"
-            : "rgba(239, 68, 68, 0.15)";
-
-        targetElement.style.backgroundColor = backgroundColor;
-        targetElement.style.transition = "background-color 0.2s ease";
-
-        setTimeout(() => {
-          targetElement.style.backgroundColor = originalBackground;
-          setTimeout(() => {
-            targetElement.style.transition = "";
-          }, 200);
-        }, 1000);
-      }
+      const saved = range.cloneRange();
+      const changed = stepFontSizes(targets, direction === "increase" ? 0.5 : -0.5);
+      applyRange(saved);
+      setFontSize(readFontSizePt(targets[0]).toString());
+      return changed;
     },
-    [getActiveRange]
+    [getActiveRange, applyRange],
   );
 
   const handleHtmlInputSave = useCallback(() => {
@@ -1145,7 +1159,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
         fileInputRef.current.value = "";
       }
     },
-    [onSave]
+    [onSave],
   );
 
   // Memoize content length check for performance indicators
@@ -1170,7 +1184,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       const value = e.target.value;
       setHtmlInput(value);
     },
-    []
+    [],
   );
 
   if (!htmlData) {
@@ -1372,46 +1386,42 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
                   <div className="h-6 w-px bg-gray-300 mx-1"></div>
 
                   <span className="text-xs text-gray-600 mr-2">Vị trí:</span>
-                  <Button
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleLeftPosition("decrease")}
+                    action={() => handleLeftPosition("decrease")}
                     className="h-8 w-8 p-0"
                     title="Di chuyển trái (-5pt)"
                   >
                     <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Button
+                  </HoldButton>
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleLeftPosition("increase")}
+                    action={() => handleLeftPosition("increase")}
                     className="h-8 w-8 p-0"
                     title="Di chuyển phải (+5pt)"
                   >
                     <ChevronRight className="h-4 w-4" />
-                  </Button>
-                  <Button
+                  </HoldButton>
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleTopPosition("decrease")}
+                    action={() => handleTopPosition("decrease")}
                     className="h-8 w-8 p-0"
                     title="Di chuyển lên (-5pt)"
                   >
                     <ChevronUp className="h-4 w-4" />
-                  </Button>
-                  <Button
+                  </HoldButton>
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleTopPosition("increase")}
+                    action={() => handleTopPosition("increase")}
                     className="h-8 w-8 p-0"
                     title="Di chuyển xuống (+5pt)"
                   >
                     <ChevronDown className="h-4 w-4" />
-                  </Button>
+                  </HoldButton>
 
                   {/* Separator */}
                   <div className="h-6 w-px bg-gray-300 mx-1"></div>
@@ -1437,6 +1447,56 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
                   >
                     <Italic className="h-4 w-4" />
                   </Button>
+
+                  {/* Separator */}
+                  <div className="h-6 w-px bg-gray-300 mx-1"></div>
+
+                  <span className="text-xs text-gray-600 mr-2">Cỡ chữ:</span>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      step="0.5"
+                      min="4"
+                      max="72"
+                      value={fontSize}
+                      onChange={(e) => setFontSize(e.target.value)}
+                      className="h-8 w-16 text-xs"
+                      placeholder="13"
+                      title="Nhập cỡ chữ (pt)"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onMouseDown={keepSelection}
+                      onClick={handleCustomFontSize}
+                      className="h-8 px-2"
+                      title="Áp dụng cỡ chữ"
+                    >
+                      Áp dụng
+                    </Button>
+                  </div>
+                  <HoldButton
+                    variant="ghost"
+                    size="sm"
+                    action={() =>
+                      handleFontSizeStep("decrease") ? undefined : false
+                    }
+                    className="h-8 w-8 p-0"
+                    title="Giảm cỡ chữ (-0.5pt)"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </HoldButton>
+                  <HoldButton
+                    variant="ghost"
+                    size="sm"
+                    action={() =>
+                      handleFontSizeStep("increase") ? undefined : false
+                    }
+                    className="h-8 w-8 p-0"
+                    title="Tăng cỡ chữ (+0.5pt)"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </HoldButton>
 
                   {/* Separator */}
                   <div className="h-6 w-px bg-gray-300 mx-1"></div>
@@ -1474,71 +1534,24 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
                     <Maximize2 className="h-4 w-4 mr-1" />
                     400pt
                   </Button>
-                  <Button
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleWidthAdjust("decrease")}
+                    action={() => handleWidthAdjust("decrease")}
                     className="h-8 w-8 p-0"
                     title="Giảm độ rộng (-2pt)"
                   >
                     <Minus className="h-4 w-4" />
-                  </Button>
-                  <Button
+                  </HoldButton>
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleWidthAdjust("increase")}
+                    action={() => handleWidthAdjust("increase")}
                     className="h-8 w-8 p-0"
                     title="Tăng độ rộng (+2pt)"
                   >
                     <Plus className="h-4 w-4" />
-                  </Button>
-
-                  {/* Separator */}
-                  <div className="h-6 w-px bg-gray-300 mx-1"></div>
-
-                  <span className="text-xs text-gray-600 mr-2">Chiều cao:</span>
-                  <div className="flex items-center gap-1">
-                    <Input
-                      type="text"
-                      value={customHeight}
-                      onChange={(e) => setCustomHeight(e.target.value)}
-                      className="h-8 w-16 text-xs"
-                      placeholder="auto"
-                      title="Nhập chiều cao (pt) hoặc 'auto'"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onMouseDown={keepSelection}
-                      onClick={handleCustomHeight}
-                      className="h-8 px-2"
-                      title="Áp dụng chiều cao tùy chỉnh"
-                    >
-                      Áp dụng
-                    </Button>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleDimensionAdjust("height", "decrease")}
-                    className="h-8 w-8 p-0"
-                    title="Giảm chiều cao (-5pt)"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleDimensionAdjust("height", "increase")}
-                    className="h-8 w-8 p-0"
-                    title="Tăng chiều cao (+5pt)"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
+                  </HoldButton>
 
                   {/* Separator */}
                   <div className="h-6 w-px bg-gray-300 mx-1"></div>
@@ -1583,22 +1596,6 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
                     <Merge className="h-4 w-4 mr-1" />
                     Gộp span
                   </Button>
-
-                  {/* Separator */}
-                  <div className="h-6 w-px bg-gray-300 mx-1"></div>
-
-                  <span className="text-xs text-gray-600 mr-2">Dấu ngoặc:</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={handleAddBrackets}
-                    className="h-8 px-2"
-                    title="Thêm {{ }} cho tất cả từ có dấu _ và bắt đầu bằng Emp/Insal trong toàn bộ nội dung"
-                  >
-                    <Code className="h-4 w-4 mr-1" />
-                    Thêm {"{{}}}"}
-                  </Button>
                 </div>
               </>
             )}
@@ -1633,6 +1630,8 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
               <KeyContextMenu
                 x={keyMenu.x}
                 y={keyMenu.y}
+                company={menuCompany}
+                onCompanyChange={setMenuCompany}
                 onSelect={handleInsertKey}
                 onClose={() => setKeyMenu(null)}
               />
@@ -1680,6 +1679,23 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
               <Button variant="outline" onClick={handleDownload}>
                 <Download className="h-4 w-4 mr-1" />
                 Download
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleSaveEvalCase}
+                disabled={
+                  isSavingCase ||
+                  (!htmlData?.rawHtml && !htmlData?.rawFile) ||
+                  !htmlData?.company
+                }
+                title={
+                  (!htmlData?.rawHtml && !htmlData?.rawFile) || !htmlData?.company
+                    ? "Chỉ lưu được mẫu vừa convert hoặc vừa nhập HTML"
+                    : undefined
+                }
+              >
+                <FlaskConical className="h-4 w-4 mr-1" />
+                {isSavingCase ? "Đang lưu mẫu..." : "Lưu làm mẫu chấm điểm"}
               </Button>
             </>
           ) : isPreviewEditing ? (

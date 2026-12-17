@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "keys:build": "node scripts/build-keys.mjs",
+    "eval": "tsx scripts/eval-autokey.ts",
+    "keys:mine": "tsx scripts/mine-rules.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
@@ -38,6 +41,7 @@
     "eslint-config-next": "15.4.2",
     "jsdom": "^31.3.0",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "tw-animate-css": "^1.3.5",
     "typescript": "^5",
     "vite": "^8.4.4",

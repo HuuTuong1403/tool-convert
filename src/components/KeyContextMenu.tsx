@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { templateKeys } from "@/lib/keyTemplate";
+import { CompanySelect } from "@/components/CompanySelect";
+import { getTemplateKeys } from "@/lib/keyTemplate";
+import type { Company } from "@/lib/keyTemplate";
 
 const MENU_WIDTH = 320;
 const MENU_HEIGHT = 360;
@@ -10,6 +12,8 @@ const MENU_HEIGHT = 360;
 interface KeyContextMenuProps {
   x: number;
   y: number;
+  company: Company | null;
+  onCompanyChange: (company: Company) => void;
   onSelect: (code: string) => void;
   onClose: () => void;
 }
@@ -17,6 +21,8 @@ interface KeyContextMenuProps {
 export function KeyContextMenu({
   x,
   y,
+  company,
+  onCompanyChange,
   onSelect,
   onClose,
 }: KeyContextMenuProps) {
@@ -44,6 +50,8 @@ export function KeyContextMenu({
   }, [onClose]);
 
   const filteredKeys = useMemo(() => {
+    if (!company) return [];
+    const templateKeys = getTemplateKeys(company);
     const keyword = query.trim().toLowerCase();
     if (!keyword) return templateKeys;
 
@@ -52,7 +60,7 @@ export function KeyContextMenu({
         item.code.toLowerCase().includes(keyword) ||
         item.name.toLowerCase().includes(keyword)
     );
-  }, [query]);
+  }, [query, company]);
 
   // Không để menu tràn ra ngoài viewport
   const left = Math.max(8, Math.min(x, window.innerWidth - MENU_WIDTH - 8));
@@ -64,6 +72,17 @@ export function KeyContextMenu({
       className="fixed z-50 flex flex-col rounded-md border bg-white shadow-lg"
       style={{ left, top, width: MENU_WIDTH, maxHeight: MENU_HEIGHT }}
     >
+      {!company && (
+        <div className="p-2 border-b">
+          <CompanySelect
+            id="key-menu-company"
+            value={company}
+            onChange={(c) => {
+              if (c) onCompanyChange(c);
+            }}
+          />
+        </div>
+      )}
       <div className="p-2 border-b">
         <Input
           autoFocus
@@ -71,11 +90,16 @@ export function KeyContextMenu({
           onChange={(event) => setQuery(event.target.value)}
           className="h-8 text-xs"
           placeholder="Tìm key theo mã hoặc tên..."
+          disabled={!company}
         />
       </div>
 
       <div className="overflow-auto py-1">
-        {filteredKeys.length === 0 ? (
+        {!company ? (
+          <div className="px-3 py-2 text-xs text-gray-500">
+            Vui lòng chọn công ty để xem danh sách key
+          </div>
+        ) : filteredKeys.length === 0 ? (
           <div className="px-3 py-2 text-xs text-gray-500">
             Không tìm thấy key phù hợp
           </div>

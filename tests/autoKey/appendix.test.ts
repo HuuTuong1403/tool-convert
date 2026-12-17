@@ -42,6 +42,6 @@ describe("applyAppendix", () => {
   });
   it("key sinh ra luôn hợp lệ theo isValidKey", () => {
     const out = keys(["Insal_Contract_Salary", "Insal_Contract_Value_2", "Insal_WorkingLocation", "Insal_Position", "Insal_Date"]);
-    out.forEach((k) => expect(isValidKey(k as string)).toBe(true));
+    out.forEach((k) => expect(isValidKey(k as string, "acacy")).toBe(true));
   });
 });

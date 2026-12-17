@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { formatHtml } from "@/lib/formatHtml";
+import { isCompany } from "@/lib/keyTemplate";
 import { processHtml } from "@/lib/autoKey/pipeline";
 
 export async function POST(request: NextRequest) {
   try {
-    const { htmlContent, isAppendix, formatOnly } = await request.json();
+    const { htmlContent, isAppendix, formatOnly, company } = await request.json();
 
     if (!htmlContent || typeof htmlContent !== "string") {
       return NextResponse.json(
@@ -18,9 +19,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ htmlContent: formatHtml(htmlContent) });
     }
 
+    if (!isCompany(company)) {
+      return NextResponse.json(
+        { error: "Vui lòng chọn công ty (acacy | spiral)" },
+        { status: 400 }
+      );
+    }
+
     const { htmlContent: formattedHtml, autoKeyReport } = await processHtml(
       htmlContent,
-      { isAppendix: isAppendix === true }
+      { isAppendix: isAppendix === true, company }
     );
 
     return NextResponse.json({

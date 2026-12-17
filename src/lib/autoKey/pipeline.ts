@@ -1,5 +1,6 @@
 import { autoKey } from "@/lib/autoKey";
 import type { AutoKeyReport } from "@/lib/autoKey/types";
+import type { Company } from "@/lib/keyTemplate";
 import { formatHtml } from "@/lib/formatHtml";
 import { modifyHtml } from "@/lib/modifyHtml";
 
@@ -10,11 +11,11 @@ import { modifyHtml } from "@/lib/modifyHtml";
  */
 export async function processHtml(
   raw: string,
-  opts: { isAppendix: boolean },
+  opts: { isAppendix: boolean; company: Company },
 ): Promise<{ htmlContent: string; autoKeyReport: AutoKeyReport | null }> {
   const modified = modifyHtml(raw);
   try {
-    const { html, report } = await autoKey(modified, { isAppendix: opts.isAppendix });
+    const { html, report } = await autoKey(modified, { isAppendix: opts.isAppendix, company: opts.company });
     return { htmlContent: formatHtml(html), autoKeyReport: report };
   } catch (error) {
     console.error("autoKey error:", error);

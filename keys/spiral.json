@@ -1,0 +1,518 @@
+[
+  {
+    "code": "Emp_BankBranch_Name",
+    "name": "Tên chi nhánh ngân hàng"
+  },
+  {
+    "code": "Emp_Bank_Account",
+    "name": "Số tài khoản ngân hàng"
+  },
+  {
+    "code": "Emp_Bank_Name",
+    "name": "Tên ngân hàng"
+  },
+  {
+    "code": "Emp_Bank_OwnerName",
+    "name": "Tên chủ tài khoản ngân hàng"
+  },
+  {
+    "code": "Emp_Birthday",
+    "name": "Ngày sinh"
+  },
+  {
+    "code": "Emp_Birthplace",
+    "name": "Nơi sinh"
+  },
+  {
+    "code": "Emp_Code",
+    "name": "Mã nhân viên"
+  },
+  {
+    "code": "Emp_Customer_Code",
+    "name": "Mã nhân viên tại khách hàng"
+  },
+  {
+    "code": "Emp_Education",
+    "name": "Trình độ"
+  },
+  {
+    "code": "Emp_Email",
+    "name": "Thư điện tử"
+  },
+  {
+    "code": "Emp_EmergencyContact_Name",
+    "name": "Tên người liên hệ khẩn cấp"
+  },
+  {
+    "code": "Emp_EmergencyContact_Tel",
+    "name": "Số điện thoại người liên hệ khẩn cấp"
+  },
+  {
+    "code": "Emp_Indentity_Date",
+    "name": "Ngày cấp CMND/CCCD"
+  },
+  {
+    "code": "Emp_Indentity_No",
+    "name": "CMND/CCCD"
+  },
+  {
+    "code": "Emp_Indentity_Place",
+    "name": "Nơi cấp CMND/CCCD"
+  },
+  {
+    "code": "Emp_Married",
+    "name": "Tình trạng hôn nhân"
+  },
+  {
+    "code": "Emp_Name",
+    "name": "Tên nhân viên"
+  },
+  {
+    "code": "Emp_PerAddress",
+    "name": "Địa chỉ thường trú"
+  },
+  {
+    "code": "Emp_PerAddress2",
+    "name": "Địa chỉ thường trú 2 cấp"
+  },
+  {
+    "code": "Emp_Phone",
+    "name": "Số điện thoại"
+  },
+  {
+    "code": "Emp_Sex",
+    "name": "Giới tính"
+  },
+  {
+    "code": "Emp_SocialInsNumber",
+    "name": "Số sổ bảo hiểm xã hội"
+  },
+  {
+    "code": "Emp_TaxNumber",
+    "name": "Mã số thuế"
+  },
+  {
+    "code": "Emp_TempAddress",
+    "name": "Địa chỉ tạm trú"
+  },
+  {
+    "code": "Insal_Apply_Date",
+    "name": "Ngày bắt đầu hdld"
+  },
+  {
+    "code": "Insal_Begin_Probation",
+    "name": "Ngày bắt đầu thử việc"
+  },
+  {
+    "code": "Insal_Contract_Salary",
+    "name": "Lương HDLD"
+  },
+  {
+    "code": "Insal_Contract_Summary",
+    "name": "Tổng thu nhập"
+  },
+  {
+    "code": "Insal_Contract_Value_01",
+    "name": "Giá trị: Phụ cấp cơm"
+  },
+  {
+    "code": "Insal_Contract_Value_02",
+    "name": "Giá trị: Phụ cấp điện thoại"
+  },
+  {
+    "code": "Insal_Contract_Value_03",
+    "name": "Giá trị: Phụ cấp xăng xe"
+  },
+  {
+    "code": "Insal_Contract_Value_04",
+    "name": "Giá trị: Phụ cấp đi lại"
+  },
+  {
+    "code": "Insal_Contract_Value_05",
+    "name": "Giá trị: Phụ cấp nhà ở"
+  },
+  {
+    "code": "Insal_Contract_Value_06",
+    "name": "Giá trị: Phụ cấp gửi xe"
+  },
+  {
+    "code": "Insal_Contract_Value_07",
+    "name": "Giá trị: Phụ cấp hiệu quả công việc"
+  },
+  {
+    "code": "Insal_Contract_Value_08",
+    "name": "Giá trị: Phụ cấp xăng xe, điện thoại"
+  },
+  {
+    "code": "Insal_Contract_Value_09",
+    "name": "Giá trị: Phụ cấp trách nhiệm"
+  },
+  {
+    "code": "Insal_Contract_Value_10",
+    "name": "Giá trị: Phụ cấp văn phòng phẩm"
+  },
+  {
+    "code": "Insal_Contract_Value_11",
+    "name": "Giá trị: Phụ cấp internet"
+  },
+  {
+    "code": "Insal_Contract_Value_12",
+    "name": "Giá trị: Trợ cấp"
+  },
+  {
+    "code": "Insal_Contract_Value_13",
+    "name": "Giá trị: Phụ cấp điện thoại, trang điểm"
+  },
+  {
+    "code": "Insal_Contract_Value_14",
+    "name": "Giá trị: Phụ cấp KPI"
+  },
+  {
+    "code": "Insal_Contract_Value_15",
+    "name": "Giá trị: Phụ cấp chuyên cần"
+  },
+  {
+    "code": "Insal_Contract_Value_16",
+    "name": "Giá trị: Phụ cấp công việc"
+  },
+  {
+    "code": "Insal_Contract_Value_17",
+    "name": "Giá trị: Phụ cấp phòng sạch"
+  },
+  {
+    "code": "Insal_Contract_Value_18",
+    "name": "Giá trị: Phụ cấp điều chỉnh"
+  },
+  {
+    "code": "Insal_Contract_Value_19",
+    "name": "Giá trị: Phụ cấp thâm niên"
+  },
+  {
+    "code": "Insal_Contract_Value_2",
+    "name": "Giá trị: 1 Months"
+  },
+  {
+    "code": "Insal_Contract_Value_20",
+    "name": "Giá trị: Phụ cấp chức vụ"
+  },
+  {
+    "code": "Insal_Contract_Value_21",
+    "name": "Giá trị: Hỗ trợ điều kiện làm việc"
+  },
+  {
+    "code": "Insal_Contract_Value_22",
+    "name": "Giá trị: Phụ cấp ca đêm"
+  },
+  {
+    "code": "Insal_Contract_Value_23",
+    "name": "Giá trị: Phụ cấp tiếng anh"
+  },
+  {
+    "code": "Insal_Contract_Value_24",
+    "name": "Giá trị: Phụ cấp về nhà an toàn"
+  },
+  {
+    "code": "Insal_Contract_Value_25",
+    "name": "Giá trị: Phụ cấp thăm viếng thị trường"
+  },
+  {
+    "code": "Insal_Contract_Value_26",
+    "name": "Giá trị: Phụ cấp năng lực"
+  },
+  {
+    "code": "Insal_Contract_Value_27",
+    "name": "Giá trị: Phụ cấp kiến thức sản phẩm"
+  },
+  {
+    "code": "Insal_Contract_Value_28",
+    "name": "Giá trị: Phụ cấp giáo dục"
+  },
+  {
+    "code": "Insal_Contract_Value_29",
+    "name": "Giá trị: Phụ cấp sức khỏe"
+  },
+  {
+    "code": "Insal_Contract_Value_5",
+    "name": "Giá trị: 2 Months"
+  },
+  {
+    "code": "Insal_Contract_Value_7",
+    "name": "Giá trị: 3 Months"
+  },
+  {
+    "code": "Insal_Contract_Value_8",
+    "name": "Giá trị: 12 Months"
+  },
+  {
+    "code": "Insal_Contract_Value_9",
+    "name": "Giá trị: 24 Months"
+  },
+  {
+    "code": "Insal_Contract_Value_BienSo",
+    "name": "Giá trị: Biển số"
+  },
+  {
+    "code": "Insal_Contract_Value_DCNLV",
+    "name": "Giá trị: Nơi làm việc"
+  },
+  {
+    "code": "Insal_Contract_Value_DF01",
+    "name": "Giá trị: Dưới 12 tháng"
+  },
+  {
+    "code": "Insal_Contract_Value_DF02",
+    "name": "Giá trị: Defined Months"
+  },
+  {
+    "code": "Insal_Contract_Value_HangSanXuat",
+    "name": "Giá trị: Hãng sản xuất"
+  },
+  {
+    "code": "Insal_Contract_Value_HieuXe",
+    "name": "Giá trị: Hiệu xe"
+  },
+  {
+    "code": "Insal_Contract_Value_LoaiXe",
+    "name": "Giá trị: Loại xe"
+  },
+  {
+    "code": "Insal_Contract_Value_NgayBanGiaoThietBi",
+    "name": "Giá trị: Ngày bàn giao thiết bị"
+  },
+  {
+    "code": "Insal_Contract_Value_SoKhung",
+    "name": "Giá trị: Số khung"
+  },
+  {
+    "code": "Insal_Contract_Value_SoMay",
+    "name": "Giá trị: Số máy"
+  },
+  {
+    "code": "Insal_Contract_Value_TaiTrong",
+    "name": "Giá trị: Tải trọng"
+  },
+  {
+    "code": "Insal_Date",
+    "name": "Ngày/tháng/năm ký hdld/plhdld"
+  },
+  {
+    "code": "Insal_Date_Day",
+    "name": "Ngày ký hdld/plhdld"
+  },
+  {
+    "code": "Insal_Date_Month",
+    "name": "Tháng ký hdld/plhdld"
+  },
+  {
+    "code": "Insal_Date_Year",
+    "name": "Năm ký hdld/plhdld"
+  },
+  {
+    "code": "Insal_End_Date",
+    "name": "Ngày kết thúc hdld"
+  },
+  {
+    "code": "Insal_End_Probation",
+    "name": "Ngày kết thúc thử việc"
+  },
+  {
+    "code": "Insal_InBac",
+    "name": "Bậc"
+  },
+  {
+    "code": "Insal_InLevel",
+    "name": "Work level"
+  },
+  {
+    "code": "Insal_InNgach",
+    "name": "Ngạch"
+  },
+  {
+    "code": "Insal_InSoGio",
+    "name": "Số giờ làm việc"
+  },
+  {
+    "code": "Insal_InThoiGian",
+    "name": "Ngày kết thúc thử việc"
+  },
+  {
+    "code": "Insal_InType",
+    "name": "Work type"
+  },
+  {
+    "code": "Insal_Insurance_Name_PC01",
+    "name": "Tên: Chức vụ"
+  },
+  {
+    "code": "Insal_Insurance_Name_PC02",
+    "name": "Tên: Thâm niên VK (%)"
+  },
+  {
+    "code": "Insal_Insurance_Name_PC03",
+    "name": "Tên: Thâm niên nghề (%)"
+  },
+  {
+    "code": "Insal_Insurance_Name_PC04",
+    "name": "Tên: Phụ cấp lương"
+  },
+  {
+    "code": "Insal_Insurance_Name_PC05",
+    "name": "Tên: Các khoản bổ sung"
+  },
+  {
+    "code": "Insal_Insurance_Salary",
+    "name": "Lương BHXH"
+  },
+  {
+    "code": "Insal_Insurance_Value_PC01",
+    "name": "Giá trị: Chức vụ"
+  },
+  {
+    "code": "Insal_Insurance_Value_PC02",
+    "name": "Giá trị: Thâm niên VK (%)"
+  },
+  {
+    "code": "Insal_Insurance_Value_PC03",
+    "name": "Giá trị: Thâm niên nghề (%)"
+  },
+  {
+    "code": "Insal_Insurance_Value_PC04",
+    "name": "Giá trị: Phụ cấp lương"
+  },
+  {
+    "code": "Insal_Insurance_Value_PC05",
+    "name": "Giá trị: Các khoản bổ sung"
+  },
+  {
+    "code": "Insal_Kind",
+    "name": "Loại hdld"
+  },
+  {
+    "code": "Insal_Manager_Code",
+    "name": "Mã người quản lý"
+  },
+  {
+    "code": "Insal_Manager_Name",
+    "name": "Tên người quản lý"
+  },
+  {
+    "code": "Insal_Now_Day",
+    "name": "Ngày hiện tại"
+  },
+  {
+    "code": "Insal_Now_Month",
+    "name": "Tháng hiện tại"
+  },
+  {
+    "code": "Insal_Now_Year",
+    "name": "Năm hiện tại"
+  },
+  {
+    "code": "Insal_Pay_Day",
+    "name": "Ngày trả lương của tháng"
+  },
+  {
+    "code": "Insal_Position",
+    "name": "Chức vụ"
+  },
+  {
+    "code": "Insal_Recruitment_OnBoard",
+    "name": "Ngày tuyển dụng"
+  },
+  {
+    "code": "Insal_Sign",
+    "name": "Số hdld/plhdld"
+  },
+  {
+    "code": "Insal_SignSub",
+    "name": "Số phụ lục đi kèm"
+  },
+  {
+    "code": "Insal_Sign_Place",
+    "name": "Nơi ký hdld/plhdld"
+  },
+  {
+    "code": "Insal_Sign_Time",
+    "name": "Lần ký hdld/plhdld"
+  },
+  {
+    "code": "Insal_WorkingLocation",
+    "name": "Nơi làm việc"
+  },
+  {
+    "code": "Off_Apply_Date",
+    "name": "Ngày nghỉ việc"
+  },
+  {
+    "code": "Off_Customer_Name",
+    "name": "Tên khách hàng"
+  },
+  {
+    "code": "Off_Date",
+    "name": "Ngày/tháng/năm ký quyết định"
+  },
+  {
+    "code": "Off_Date_Day",
+    "name": "Ngày ký quyết định"
+  },
+  {
+    "code": "Off_Date_Month",
+    "name": "Tháng ký quyết định"
+  },
+  {
+    "code": "Off_Date_Year",
+    "name": "Năm ký quyết định"
+  },
+  {
+    "code": "Off_Decision_No",
+    "name": "Số Quyết Định (khai báo thôi việc)"
+  },
+  {
+    "code": "Off_Decision_Sign",
+    "name": "Số quyết định thôi việc"
+  },
+  {
+    "code": "Off_GroupReason",
+    "name": "Nhóm lý do nghỉ việc"
+  },
+  {
+    "code": "Off_Now_Day",
+    "name": "Ngày hiện tại"
+  },
+  {
+    "code": "Off_Now_Month",
+    "name": "Tháng hiện tại"
+  },
+  {
+    "code": "Off_Now_Year",
+    "name": "Năm hiện tại"
+  },
+  {
+    "code": "Off_Position",
+    "name": "Chức vụ"
+  },
+  {
+    "code": "Off_Project_Name",
+    "name": "Tên dự án"
+  },
+  {
+    "code": "Off_Reason",
+    "name": "Lý do nghỉ việc"
+  },
+  {
+    "code": "Off_ReplaceEmp_Code",
+    "name": "Mã nhân viên thay thế"
+  },
+  {
+    "code": "Off_ReplaceEmp_Name",
+    "name": "Tên nhân viên thay thế"
+  },
+  {
+    "code": "Off_Sign",
+    "name": "Số quyết định thôi việc / biên bản hủy / biên bản thanh lý"
+  },
+  {
+    "code": "Off_Type",
+    "name": "Loại thôi việc"
+  }
+]

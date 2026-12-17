@@ -57,6 +57,9 @@ export function AutoKeyBar({ report, previewRef, hidden, onToggleHidden }: AutoK
           AI không chạy: {report.aiSkipReason ?? (report.aiStatus === "disabled" ? "AI đang tắt" : "không rõ lý do")}
         </span>
       )}
+      {report.aiStatus === "ok" && report.aiSkipReason && (
+        <span className="text-amber-700">AI lỗi một phần: {report.aiSkipReason}</span>
+      )}
       <div className="ml-auto flex items-center gap-1">
         <Button variant="outline" size="sm" onMouseDown={keepSelection} onClick={() => goTo(-1)}>
           <ChevronLeft className="h-4 w-4" />

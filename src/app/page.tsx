@@ -14,6 +14,8 @@ import { HTMLEditor } from "@/components/HTMLEditor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { CompanySelect } from "@/components/CompanySelect";
+import type { Company } from "@/lib/keyTemplate";
 import { isAppendixFilename } from "@/lib/autoKey/normalize";
 import type { AutoKeyReport } from "@/lib/autoKey/types";
 
@@ -34,7 +36,14 @@ export default function Home() {
     htmlContent: string;
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
+    company?: Company | null;
+    // HTML thô để lưu mẫu chấm điểm: rawHtml (luồng dán HTML) hoặc rawFile (file convert đã lưu trong uploads/)
+    rawHtml?: string;
+    rawFile?: string;
+    isAppendix?: boolean;
+    sourceName?: string;
   } | null>(null);
+  const [company, setCompany] = useState<Company | null>(null);
   const [isAppendix, setIsAppendix] = useState(false);
   const [htmlInput, setHtmlInput] = useState("");
   const [isFormattingHtml, setIsFormattingHtml] = useState(false);
@@ -63,11 +72,17 @@ export default function Home() {
     htmlContent: string;
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
+    company: Company;
+    rawFile?: string;
   }) => {
     setHtmlData({
       htmlContent: data.htmlContent,
       outputFilename: data.outputFilename,
       autoKeyReport: data.autoKeyReport ?? null,
+      company: data.company,
+      rawFile: data.rawFile,
+      isAppendix,
+      sourceName: uploadedFile?.originalName,
     });
     showAlert("success", "Chuyển đổi thành công!");
   };
@@ -93,21 +108,32 @@ export default function Home() {
     setHtmlData(null);
     setHtmlInput("");
     setIsAppendix(false);
+    setCompany(null);
     setAlert(null);
   };
 
   const handleHtmlInputSubmit = async () => {
+    if (!company) {
+      showAlert("error", "Vui lòng chọn công ty");
+      return;
+    }
     if (!htmlInput.trim()) {
       showAlert("error", "Vui lòng nhập nội dung HTML");
       return;
     }
 
+    const submitCompany = company;
+    const submitHtml = htmlInput;
     setIsFormattingHtml(true);
     try {
       const response = await fetch("/api/format-html", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ htmlContent: htmlInput, isAppendix }),
+        body: JSON.stringify({
+          htmlContent: submitHtml,
+          isAppendix,
+          company: submitCompany,
+        }),
       });
 
       const data = await response.json();
@@ -122,6 +148,10 @@ export default function Home() {
         htmlContent: data.htmlContent,
         outputFilename,
         autoKeyReport: data.autoKeyReport ?? null,
+        company: submitCompany,
+        rawHtml: submitHtml, // server không trả lại HTML thô: dùng đúng HTML đã gửi lên
+        isAppendix,
+        sourceName: "html-input",
       });
       showAlert("success", "HTML đã được tải và định dạng thành công!");
     } catch {
@@ -138,6 +168,7 @@ export default function Home() {
     setHtmlData(null);
     setHtmlInput("");
     setIsAppendix(false);
+    setCompany(null);
     setAlert(null);
   };
 
@@ -246,7 +277,6 @@ export default function Home() {
                   onUploadSuccess={handleUploadSuccess}
                   onUploadError={handleUploadError}
                 />
-                {appendixCheckbox}
               </div>
 
               {/* Step 2: Conversion */}
@@ -255,9 +285,12 @@ export default function Home() {
                   <h2 className="text-2xl font-semibold text-gray-800">
                     Bước 2: Chuyển đổi sang HTML
                   </h2>
+                  <CompanySelect value={company} onChange={setCompany} />
+                  {appendixCheckbox}
                   <ConversionHandler
                     uploadedFile={uploadedFile}
                     isAppendix={isAppendix}
+                    company={company}
                     onConversionSuccess={handleConversionSuccess}
                     onConversionError={handleConversionError}
                   />
@@ -284,10 +317,11 @@ export default function Home() {
                         placeholder="Nhập mã HTML của bạn vào đây...&#10;&#10;Ví dụ:&#10;<html>&#10;<head><title>Tài liệu của tôi</title></head>&#10;<body>&#10;<h1>Tiêu đề</h1>&#10;<p>Đoạn văn bản...</p>&#10;</body>&#10;</html>"
                       />
                     </div>
+                    <CompanySelect value={company} onChange={setCompany} />
                     {appendixCheckbox}
                     <Button
                       onClick={handleHtmlInputSubmit}
-                      disabled={isFormattingHtml}
+                      disabled={!company || isFormattingHtml}
                       className="w-full"
                     >
                       {isFormattingHtml ? (

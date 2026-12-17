@@ -4,7 +4,7 @@ import { extractLines } from "@/lib/autoKey/lines";
 import { runRules } from "@/lib/autoKey/rules";
 
 const one = (s: string) =>
-  runRules(extractLines(parse(`<div class="awdiv"><span class="awspan">${s}</span></div>`)));
+  runRules(extractLines(parse(`<div class="awdiv"><span class="awspan">${s}</span></div>`)), "acacy");
 
 describe("runRules: ngày tháng", () => {
   it("ngày/tháng/năm giữ chỗ bằng cụm chữ", () => {
