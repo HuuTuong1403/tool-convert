@@ -580,3 +580,17 @@ export function normalizeEditedLine(line: HTMLElement): boolean {
   if (caret !== null) setCaretCharOffset(line, caret);
   return true;
 }
+
+// Tính width (pt) để div chứa vừa nội dung đã đo (px), không thu nhỏ width đang lớn hơn.
+// Trả null nếu width hiện tại đã đủ rộng (không cần đổi).
+export function fitWidthPt(
+  measuredPx: number,
+  currentWidth: string,
+): number | null {
+  const need = Math.ceil(pxToPt(measuredPx)) + 2;
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*(pt|px)\s*$/i.exec(currentWidth);
+  if (!m) return need;
+  const value = parseFloat(m[1]);
+  const currentPt = m[2].toLowerCase() === "px" ? pxToPt(value) : value;
+  return currentPt < need ? need : null;
+}

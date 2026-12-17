@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clampFontSizePt,
+  fitWidthPt,
   getFontSizeTargets,
   readFontSizePt,
   deleteAcrossSpans,
@@ -173,5 +174,16 @@ describe("getFontSizeTargets", () => {
     range.setStart(p.firstChild!, 1);
     range.collapse(true);
     expect(getFontSizeTargets(range, root)).toEqual([p]);
+  });
+});
+
+describe("fitWidthPt", () => {
+  it("tính width pt vừa nội dung, không thu nhỏ width lớn hơn", () => {
+    expect(fitWidthPt(400, "")).toBe(302);
+    expect(fitWidthPt(400, "200pt")).toBe(302);
+    expect(fitWidthPt(400, "350pt")).toBeNull();
+    expect(fitWidthPt(400, "300px")).toBe(302);
+    expect(fitWidthPt(400, "500px")).toBeNull();
+    expect(fitWidthPt(400, "auto")).toBe(302);
   });
 });

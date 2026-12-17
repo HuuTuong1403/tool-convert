@@ -45,6 +45,7 @@ import {
   readFontSizePt,
   findTargetElement,
   findTemplateSpan,
+  fitWidthPt,
   findTokenRangeAtCaret,
   deleteAcrossSpans,
   deleteSelectionAcrossSpans,
@@ -898,6 +899,21 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       // Xóa các span còn lại
       for (let i = 1; i < spansToMerge.length; i++) {
         spansToMerge[i].remove();
+      }
+
+      // Đo đúng độ rộng nội dung (không xuống dòng) rồi set width (pt) cho div cha
+      const prevWS = parentDiv.style.whiteSpace;
+      parentDiv.style.whiteSpace = "nowrap";
+      const measureRange = document.createRange();
+      measureRange.selectNodeContents(parentDiv);
+      const measuredPx = measureRange.getBoundingClientRect().width;
+      parentDiv.style.whiteSpace = prevWS;
+      if (measuredPx > 0) {
+        const fitted = fitWidthPt(measuredPx, parentDiv.style.width);
+        if (fitted !== null) {
+          parentDiv.style.width = `${fitted}pt`;
+          setCustomWidth(String(fitted));
+        }
       }
 
       // Đặt con trỏ chuột vào cuối span đã gộp
