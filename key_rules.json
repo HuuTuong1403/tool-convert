@@ -1,0 +1,56 @@
+{
+  "mergeFields": {
+    "so hop dong": "Insal_Sign",
+    "nhan vien ten": "Emp_Name",
+    "loai hop dong ten": "Insal_Kind",
+    "ngay hieu luc": "Insal_Apply_Date",
+    "ngay het han": "Insal_End_Date",
+    "noi lam viec ten": "Insal_WorkingLocation",
+    "chuc vu ten": "Insal_Position",
+    "luong hdld": "Insal_Contract_Salary"
+  },
+  "mergeFieldPrefixesToStrip": ["phu cap hdld "],
+  "labels": [
+    { "pattern": "^(va mot ben la )?ong/ba$|^toi ten la$|^ho va ten$|^ten toi la$", "key": "Emp_Name" },
+    { "pattern": "^ngay sinh$|^sinh ngay$|^ngay thang nam sinh$", "key": "Emp_Birthday" },
+    { "pattern": "^noi sinh$", "key": "Emp_Birthplace" },
+    { "pattern": "^gioi tinh$|^nam/nu$", "key": "Emp_Sex" },
+    { "pattern": "^so cccd$|^so cmnd/cccd$|^cccd so$|^the cccd so$|^cmnd/cccd$", "key": "Emp_Indentity_No" },
+    { "pattern": "^cap ngay$|^ngay cap$", "key": "Emp_Indentity_Date" },
+    { "pattern": "^noi cap$", "key": "Emp_Indentity_Place" },
+    { "pattern": "^dia chi thuong tru$|^dia chi cu tru$", "key": "Emp_PerAddress" },
+    { "pattern": "^dia chi tam tru$", "key": "Emp_TempAddress" },
+    { "pattern": "^so so bhxh$|^so so bao hiem xa hoi$", "key": "Emp_SocialInsNumber" },
+    { "pattern": "^ma so thue( thu nhap ca nhan)?$", "key": "Emp_TaxNumber" },
+    { "pattern": "^(so )?dien thoai( di dong)?$", "key": "Emp_Phone" },
+    { "pattern": "^email$|^thu dien tu$", "key": "Emp_Email" },
+    { "pattern": "^ma (so )?nhan vien$|^msnv$", "key": "Emp_Code" },
+    { "pattern": "^so tai khoan$", "key": "Emp_Bank_Account" },
+    { "pattern": "^ngan hang$", "key": "Emp_Bank_Name" },
+    { "pattern": "^chi nhanh$", "key": "Emp_BankBranch_Name" },
+    { "pattern": "^chu tai khoan$", "key": "Emp_Bank_OwnerName" },
+    { "pattern": "^trinh do$", "key": "Emp_Education" },
+    { "pattern": "^tinh trang hon nhan$", "key": "Emp_Married" },
+    { "pattern": "^so$", "key": "Insal_Sign", "when": "firstLines" },
+    { "pattern": "^hop dong lao dong so$", "key": "Insal_Sign" },
+    { "pattern": "^loai hop dong$", "key": "Insal_Kind" },
+    { "pattern": "^dia diem lam viec$|^noi lam viec$", "key": "Insal_WorkingLocation" },
+    { "pattern": "^vi tri( \\(cong viec\\))?$|^chuc danh( chuyen mon)?$|^chuc vu/vi tri$", "key": "Insal_Position", "when": "afterArticle1" },
+    { "pattern": "^muc luong chinh( \\(.*\\))?$|^luong co ban$", "key": "Insal_Contract_Salary" },
+    { "pattern": "^ngay tra luong$", "key": "Insal_Pay_Day" }
+  ],
+  "allowanceSynonyms": {
+    "an giua ca": "Meal Allowance (month)",
+    "com": "Meal Allowance (month)",
+    "dien thoai": "Phone Allowance",
+    "xang xe": "Petrol Allowance",
+    "di lai": "Travel Allowance",
+    "nha o": "Housing Allowance",
+    "gui xe": "Parking Allowance",
+    "trach nhiem": "Responsibility allowance"
+  },
+  "contextRules": {
+    "probationLineKeywords": ["thu viec"],
+    "originalContractPatterns": ["can cu hop dong lao dong so", "cua hop dong lao dong so"]
+  }
+}
