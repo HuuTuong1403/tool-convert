@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { isTemplateKey, templateKeyList } from "@/lib/autoKey/config";
 import type { Company } from "@/lib/keyTemplate";
@@ -13,7 +13,7 @@ export interface AiSuggestResult {
 
 const BATCH_SIZE = 30;
 
-type AiClient = { messages: { parse: Anthropic["messages"]["parse"] } };
+type AiClient = { beta: { messages: { parse: Anthropic["beta"]["messages"]["parse"] } } };
 
 const schema = z.object({
   suggestions: z.array(z.object({ id: z.string(), key: z.string().nullable() })),
@@ -75,13 +75,17 @@ async function suggestBatch(
   company: Company,
 ): Promise<{ keys: Map<string, string> } | { error: string }> {
   try {
-    const res = await client.messages.parse(
+    const res = await client.beta.messages.parse(
       {
-        model: "claude-haiku-5-5",
+        model: "claude-sonnet-5-5",
         max_tokens: 4000,
         // Chọn key là phân loại đơn giản: tắt thinking để max_tokens chỉ dành cho JSON trả về.
-        thinking: { type: "disabled" },
-        output_config: { effort: "low", format: zodOutputFormat(schema) },
+        // Sonnet 5.5 không nhận { type: "disabled" }; between_tools là mức tắt thinking (effort <= high).
+        thinking: { type: "between_tools" },
+        output_config: { effort: "low", format: betaZodOutputFormat(schema) },
+        // Bị từ chối (refusal) thì server tự thử lại trên model dự phòng.
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
         system,
         messages: [
           {

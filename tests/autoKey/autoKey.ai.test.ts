@@ -6,7 +6,7 @@ const html =
   `<div class="awdiv"><span class="awspan" style="left:0pt">Dân tộc: «Xyz»</span></div>` +
   `<div class="awdiv"><span class="awspan" style="left:0pt">Ghi chú […]</span></div>`;
 const client = (suggestions: { id: string; key: string | null }[]) =>
-  ({ messages: { parse: vi.fn().mockResolvedValue({ stop_reason: "end_turn", parsed_output: { suggestions } }) } }) as any;
+  ({ beta: { messages: { parse: vi.fn().mockResolvedValue({ stop_reason: "end_turn", parsed_output: { suggestions } }) } } }) as any;
 
 describe("autoKey với AI (mock)", () => {
   it("ai: false không thêm marker unknown nào ngoài luật", async () => {
@@ -27,7 +27,7 @@ describe("autoKey với AI (mock)", () => {
   });
 
   it("AI lỗi thì skipped và HTML vẫn là kết quả của luật", async () => {
-    const bad = { messages: { parse: vi.fn().mockRejectedValue(new Error("timeout")) } } as any;
+    const bad = { beta: { messages: { parse: vi.fn().mockRejectedValue(new Error("timeout")) } } } as any;
     const r = await autoKey(html, { company: "acacy", aiOptions: { env, client: bad } });
     expect(r.report.aiStatus).toBe("skipped");
     expect(r.report.aiSkipReason).toMatch(/timeout/);
@@ -51,7 +51,7 @@ describe("autoKey với AI (mock)", () => {
   });
 
   it("AI skipped: blank có chữ vẫn được đánh dấu unknown", async () => {
-    const bad = { messages: { parse: vi.fn().mockRejectedValue(new Error("x")) } } as any;
+    const bad = { beta: { messages: { parse: vi.fn().mockRejectedValue(new Error("x")) } } } as any;
     const r = await autoKey(html, { company: "acacy", aiOptions: { env, client: bad } });
     expect(r.report).toMatchObject({ unknown: 2, aiStatus: "skipped" });
   });
