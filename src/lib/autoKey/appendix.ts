@@ -1,19 +1,10 @@
-import { rulesConfig } from "@/lib/autoKey/config";
+import { isNewSuffixBase, rulesConfig } from "@/lib/autoKey/config";
 import { normalize } from "@/lib/autoKey/normalize";
 import type { Line, Replacement, RulesConfig } from "@/lib/autoKey/types";
 
-// Key được thêm hậu tố _New khi là Phụ lục (§4.6), khớp đúng tên
-const NEW_SUFFIX_EXACT = new Set([
-  "Insal_Contract_Salary",
-  "Insal_WorkingLocation",
-  "Insal_Position",
-  "Insal_Date",
-]);
-const NEW_SUFFIX_PREFIX = "Insal_Contract_Value_";
-
+// Key đã có _New thì không thêm lần nữa; danh sách key dùng chung với isValidKey (config.ts)
 function needsNewSuffix(key: string): boolean {
-  if (key.endsWith("_New")) return false;
-  return NEW_SUFFIX_EXACT.has(key) || key.startsWith(NEW_SUFFIX_PREFIX);
+  return !key.endsWith("_New") && isNewSuffixBase(key);
 }
 
 /** Áp quy tắc Phụ lục: thêm _New cho các key quy định. Trả mảng mới, không sửa đầu vào. */

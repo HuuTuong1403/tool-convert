@@ -14,7 +14,7 @@ const NEW_SUFFIX_EXACT = new Set([
 ]);
 const NEW_SUFFIX_PREFIX = "Insal_Contract_Value_";
 
-function isNewSuffixBase(key: string): boolean {
+export function isNewSuffixBase(key: string): boolean {
   return NEW_SUFFIX_EXACT.has(key) || key.startsWith(NEW_SUFFIX_PREFIX);
 }
 

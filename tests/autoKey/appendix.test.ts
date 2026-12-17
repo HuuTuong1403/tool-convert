@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { applyAppendix } from "@/lib/autoKey/appendix";
+import { isValidKey } from "@/lib/autoKey/config";
 import type { Line, Replacement } from "@/lib/autoKey/types";
 
 const rep = (key: string, lineIndex = 0): Replacement => ({
@@ -38,5 +39,9 @@ describe("applyAppendix", () => {
     const input = [rep("Insal_Position")];
     applyAppendix(input, lines);
     expect(input[0].key).toBe("Insal_Position");
+  });
+  it("key sinh ra luôn hợp lệ theo isValidKey", () => {
+    const out = keys(["Insal_Contract_Salary", "Insal_Contract_Value_2", "Insal_WorkingLocation", "Insal_Position", "Insal_Date"]);
+    out.forEach((k) => expect(isValidKey(k as string)).toBe(true));
   });
 });
