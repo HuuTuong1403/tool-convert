@@ -10,6 +10,9 @@ Tool chuyển đổi file Word (.docx) sang HTML sử dụng GroupDocs Cloud API
 - ✏️ **Chỉnh sửa HTML** trực tiếp trên giao diện
 - 💾 **Tải xuống** file HTML đã chuyển đổi
 - 📋 **Copy** HTML source code ra clipboard
+- 🔑 **Tự gắn key template**: nhận diện nhãn và chỗ trống trong hợp đồng rồi chèn `{{Emp_...}}` / `{{Insal_...}}` bằng luật (`key_rules.json`), AI chỉ hỗ trợ phần còn lại. Chữ gốc và vị trí span được giữ nguyên; key tự gắn được tô màu (luật / AI / chưa nhận diện) và có thanh tóm tắt, tắt hiện đánh dấu được. Đánh dấu không có trong HTML tải xuống
+- 📎 **Checkbox "Phụ lục"**: chọn khi file là phụ lục để áp quy tắc key `_New` (xem spec §4.6)
+- 🛠️ **Sửa lỗi editor**: gộp span chỉ còn một khoảng trắng; Backspace/Delete qua ranh giới span không làm dòng rớt xuống
 - 🗑️ **Xóa** kết quả để bắt đầu lại
 - 🎨 **Giao diện đẹp** với ShadcnUI và Tailwind CSS
 
@@ -51,7 +54,16 @@ npm install
 npm run dev
 ```
 
+   Để dùng AI hỗ trợ tự gắn key, thêm vào `.env.local`:
+
+   ```bash
+   ANTHROPIC_API_KEY=your-anthropic-key
+   AUTOKEY_AI_ENABLED=true   # đặt false để tắt AI, chỉ chạy luật
+   ```
+
 5. Mở trình duyệt và truy cập `http://localhost:3000`
+
+6. Chạy test: `npm test`
 
 ## Cách sử dụng
 

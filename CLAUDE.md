@@ -31,11 +31,10 @@ Lệnh:
 npm run dev     # dev server
 npm run build   # build production
 npm run lint    # next lint (eslint next/core-web-vitals + next/typescript)
+npm test        # vitest run (test trong tests/, hàm DOM dùng jsdom)
 ```
 
-Repo chưa có test framework.
-
-Cấu hình môi trường: `.env.local` cần `GROUPDOCS_CLIENT_ID` và `GROUPDOCS_CLIENT_SECRET` (xem `SETUP_API.md`). Không commit `.env*`.
+Cấu hình môi trường: `.env.local` cần `GROUPDOCS_CLIENT_ID` và `GROUPDOCS_CLIENT_SECRET` (xem `SETUP_API.md`). Tự gắn key bằng AI cần thêm `ANTHROPIC_API_KEY`; đặt `AUTOKEY_AI_ENABLED=false` để tắt AI (mặc định `true`, thiếu một trong hai thì chỉ chạy luật, `aiStatus: "disabled"`). Không commit `.env*`.
 
 Lưu ý quan trọng:
 
@@ -46,6 +45,8 @@ Lưu ý quan trọng:
   - tự bọc `{{...}}` quanh các từ dạng `Emp*_*` / `Insal*_*`.
 
   Khi sửa file này, cần test với file thật trong `uploads/`.
+- `modifyHtml` và `src/lib/autoKey/` (trừ `strip.ts`, `normalize.ts`) chỉ chạy phía server (route handler). `strip.ts` và `normalize.ts` là hàm thuần, dùng được ở client (editor dùng `stripAutoKeyMarks` khi xuất HTML).
+- Tự gắn key (`src/lib/autoKey/`): luật nằm ở `key_rules.json`, AI (`claude-haiku-5-5`) chỉ xử lý phần luật chưa nhận diện được. Convert không bao giờ thất bại vì `autoKey`: lỗi nào cũng quay về HTML của `modifyHtml`. Span được đánh dấu `data-autokey="rule|ai|unknown"` và phải bị gỡ khi xuất.
 - Danh sách key template nằm ở `key_template.json` (gốc repo, mảng `{ code, name }`), được load qua `src/lib/keyTemplate.ts`. `Key_Template.xlsx` là file nguồn của danh sách này. `KEY_TEMPLATE` trong `src/lib/utils.ts` là bản cũ, hiện không còn chỗ nào dùng.
 - Đơn vị: 1px = 0.75pt (`pxToPt` trong `src/lib/editorDom.ts`).
 
@@ -56,6 +57,9 @@ Lưu ý quan trọng:
 | `README.md` | Giới thiệu tính năng, cài đặt, cách chạy |
 | `SETUP_API.md` | Hướng dẫn lấy credentials GroupDocs Cloud, giới hạn free plan, troubleshooting |
 | `key_template.json` / `Key_Template.xlsx` | Danh sách key template (`code` → `name`) dùng trong editor |
+| `key_rules.json` | Luật tự gắn key (nhãn → key), dùng bởi `src/lib/autoKey/rules.ts` |
+| `docs/superpowers/specs/2026-12-17-auto-key-design.md` | Spec tự gắn key và sửa lỗi editor (§11) |
+| `docs/superpowers/plans/2026-12-17-auto-key.md` | Plan triển khai tự gắn key |
 | `docs/superpowers/specs/` | **Spec / design** tạo bởi superpowers (brainstorming) |
 | `docs/superpowers/plans/` | **Implementation plan** tạo bởi superpowers (writing-plans) |
 | `.agents/skills/`, `.claude/skills/` | Skill dùng cho dự án: `frontend-design`, `vercel-react-best-practices` |
@@ -84,13 +88,20 @@ src/
 │   ├── ConversionHandler.tsx   # Nút convert, gọi /api/convert
 │   ├── HTMLEditor.tsx          # Editor chính (~1600 dòng): preview/source, sửa trực tiếp,
 │   │                           #   toolbar căn chỉnh, kích thước, border, merge span, chèn key
+│   ├── AutoKeyBar.tsx          # Thanh tóm tắt kết quả tự gắn key, ẩn/hiện đánh dấu
 │   ├── KeyContextMenu.tsx      # Menu chuột phải để tìm và chèn {{key}} vào preview
 │   └── ui/                     # Primitive shadcn/ui: button, card, input, textarea
 └── lib/                        # Logic thuần, không chứa UI
     ├── utils.ts                # cn() (clsx + tailwind-merge), KEY_TEMPLATE (cũ, không dùng)
     ├── modifyHtml.ts           # Hậu xử lý HTML từ GroupDocs (chỉ chạy phía server)
     ├── editorDom.ts            # Helper DOM cho HTMLEditor: tìm element đích, token {{...}},
-    │                           #   caret/range, các dòng đang chọn, pxToPt
+    │                           #   caret/range, các dòng đang chọn, pxToPt, gộp span
+    │                           #   (mergeSpanTexts), xoá qua ranh giới span, normalizeEditedLine
+    ├── cleanHtml.ts            # Làm sạch HTML sau modifyHtml (bỏ transform, border trang...)
+    ├── formatHtml.ts           # Format HTML bằng `pretty` (server, route format-html)
+    ├── autoKey/                # Pipeline tự gắn key: rules, detectBlanks, apply, appendix,
+    │                           #   aiSuggest (Anthropic), pipeline/index (orchestrator);
+    │                           #   strip.ts và normalize.ts dùng được ở client
     └── keyTemplate.ts          # Load key_template.json → templateKeys
 ```
 

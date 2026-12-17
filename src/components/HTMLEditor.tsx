@@ -42,7 +42,12 @@ import {
   findTargetElement,
   findTemplateSpan,
   findTokenRangeAtCaret,
+  deleteAcrossSpans,
+  deleteSelectionAcrossSpans,
   getSelectedLineNodes,
+  getTextNodes,
+  mergeSpanTexts,
+  normalizeEditedLine,
   pxToPt,
 } from "@/lib/editorDom";
 import { AutoKeyBar } from "@/components/AutoKeyBar";
@@ -158,6 +163,55 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     }
     return currentContent;
   }, [isPreviewEditing, currentContent]);
+
+  // Dọn dòng vừa sửa: gỡ span thừa trình duyệt tự bọc, bỏ <br> cuối span
+  const handlePreviewInput = useCallback(() => {
+    const root = previewRef.current;
+    const selection = document.getSelection();
+    if (!root || !selection || !selection.rangeCount) return;
+
+    const node = selection.getRangeAt(0).startContainer;
+    const element =
+      node.nodeType === Node.ELEMENT_NODE
+        ? (node as HTMLElement)
+        : node.parentElement;
+    const line =
+      element?.closest<HTMLElement>(".awdiv") ??
+      findTargetElement(element, root, []);
+    if (!line || line === root || !root.contains(line)) return;
+
+    normalizeEditedLine(line);
+  }, []);
+
+  // Backspace/Delete qua ranh giới span: tự xoá để trình duyệt không bọc chữ
+  // vào span mới làm dòng rớt xuống. React onBeforeInput không bắt được sự
+  // kiện này nên dùng listener native.
+  useEffect(() => {
+    const root = previewRef.current;
+    if (!root || !isPreviewEditing || viewMode !== "preview") return;
+
+    const onBeforeInput = (event: Event) => {
+      const { inputType } = event as InputEvent;
+      const backward = inputType === "deleteContentBackward";
+      const forward = inputType === "deleteContentForward";
+      if (!backward && !forward) return;
+
+      const selection = document.getSelection();
+      if (!selection || !selection.rangeCount) return;
+      const range = selection.getRangeAt(0);
+
+      const next = range.collapsed
+        ? deleteAcrossSpans(root, range, backward ? "backward" : "forward")
+        : deleteSelectionAcrossSpans(root, range);
+      if (!next) return;
+
+      event.preventDefault();
+      applyRange(next);
+    };
+
+    root.addEventListener("beforeinput", onBeforeInput);
+    return () => root.removeEventListener("beforeinput", onBeforeInput);
+  }, [isPreviewEditing, viewMode, applyRange]);
 
   // Click vào text dạng {{Key}} sẽ bôi đen trọn token
   const handlePreviewClick = useCallback(() => {
@@ -757,13 +811,9 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
     try {
       // Gộp nội dung của tất cả các span
-      let mergedContent = "";
       const mergedStyles: { [key: string]: string } = {};
 
       spansToMerge.forEach((span, index) => {
-        // Thêm nội dung
-        mergedContent += span.innerHTML + " ";
-
         // Lấy style từ span đầu tiên làm style chính
         if (index === 0) {
           const inlineStyle = span.style;
@@ -794,8 +844,28 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
         }
       });
 
-      // Cập nhật nội dung và style cho span đầu tiên
-      currentSpan.innerHTML = mergedContent;
+      // Cập nhật nội dung cho span đầu tiên, mỗi chỗ nối chỉ còn một khoảng trắng
+      const onlyText = spansToMerge.every((span) => span.children.length === 0);
+      if (onlyText) {
+        currentSpan.textContent = mergeSpanTexts(
+          spansToMerge.map((span) => span.textContent ?? "")
+        );
+      } else {
+        for (let i = 1; i < spansToMerge.length; i++) {
+          const prevTexts = getTextNodes(currentSpan);
+          const nextTexts = getTextNodes(spansToMerge[i]);
+          const prev = prevTexts[prevTexts.length - 1];
+          const next = nextTexts[0];
+          // Chuẩn hoá khoảng trắng hai bên chỗ nối, rồi chèn đúng một dấu cách
+          if (prev) prev.data = prev.data.replace(/\s+$/, "");
+          if (next) next.data = next.data.replace(/^\s+/, "");
+          currentSpan.append(" ", ...Array.from(spansToMerge[i].childNodes));
+        }
+        const texts = getTextNodes(currentSpan);
+        const tail = texts[texts.length - 1];
+        if (tail) tail.data = tail.data.replace(/\s+$/, "");
+        currentSpan.normalize();
+      }
 
       // Áp dụng các style đã lưu
       Object.keys(mergedStyles).forEach((property) => {
@@ -1551,6 +1621,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
               suppressContentEditableWarning={true}
               onClick={handlePreviewClick}
               onContextMenu={handlePreviewContextMenu}
+              onInput={handlePreviewInput}
               style={{
                 cursor: isPreviewEditing ? "text" : "default",
               }}

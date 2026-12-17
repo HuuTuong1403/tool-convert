@@ -297,3 +297,184 @@ export function findTemplateSpan(
 
   return null;
 }
+
+/**
+ * Nối nội dung các span khi gộp (§11.1): mỗi chỗ nối chỉ còn đúng một khoảng
+ * trắng, mọi chuỗi khoảng trắng (dấu cách, nbsp, tab) thành một dấu cách,
+ * bỏ khoảng trắng ở cuối. Không đụng tới chữ bên trong {{...}}.
+ */
+export function mergeSpanTexts(parts: string[]): string {
+  const joined = parts.join(" ");
+  let result = "";
+  let last = 0;
+  const pattern = new RegExp(TOKEN_PATTERN.source, "g");
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(joined)) !== null) {
+    result += joined.slice(last, match.index).replace(/\s+/g, " ") + match[0];
+    last = match.index + match[0].length;
+  }
+  result += joined.slice(last).replace(/\s+/g, " ");
+
+  return result.replace(/ +$/, "");
+}
+
+// Span của dòng chứa node: ưu tiên .awspan, nếu không có thì span gần nhất
+function closestLineSpan(node: Node, root: HTMLElement): HTMLElement | null {
+  const element =
+    node.nodeType === Node.ELEMENT_NODE
+      ? (node as HTMLElement)
+      : node.parentElement;
+  const span =
+    element?.closest<HTMLElement>(".awspan") ??
+    element?.closest<HTMLElement>("span") ??
+    null;
+  return span && span !== root && root.contains(span) ? span : null;
+}
+
+function lastNonEmptyText(span: HTMLElement): Text | null {
+  const nodes = getTextNodes(span).filter((n) => n.data.length > 0);
+  return nodes.length ? nodes[nodes.length - 1] : null;
+}
+
+function firstNonEmptyText(span: HTMLElement): Text | null {
+  return getTextNodes(span).find((n) => n.data.length > 0) ?? null;
+}
+
+function siblingSpan(
+  span: HTMLElement,
+  direction: "backward" | "forward"
+): HTMLElement | null {
+  let sibling =
+    direction === "backward"
+      ? span.previousElementSibling
+      : span.nextElementSibling;
+  while (sibling && sibling.tagName !== "SPAN") {
+    sibling =
+      direction === "backward"
+        ? sibling.previousElementSibling
+        : sibling.nextElementSibling;
+  }
+  return sibling as HTMLElement | null;
+}
+
+/**
+ * Xoá một ký tự qua ranh giới giữa hai span (§11.2) mà không dời chữ giữa các
+ * span, để trình duyệt không tự bọc chữ vào span mới làm dòng rớt xuống.
+ * Trả về range caret mới, hoặc null nếu caret không ở ranh giới span.
+ */
+export function deleteAcrossSpans(
+  root: HTMLElement,
+  range: Range,
+  direction: "backward" | "forward"
+): Range | null {
+  if (!range.collapsed || !root.contains(range.startContainer)) return null;
+
+  const span = closestLineSpan(range.startContainer, root);
+  if (!span) return null;
+
+  // Caret phải ở đúng đầu span (Backspace) hoặc cuối span (Delete)
+  const probe = document.createRange();
+  probe.selectNodeContents(span);
+  if (direction === "backward") {
+    probe.setEnd(range.startContainer, range.startOffset);
+  } else {
+    probe.setStart(range.startContainer, range.startOffset);
+  }
+  if (probe.toString() !== "") return null;
+
+  const neighbor = siblingSpan(span, direction);
+  if (!neighbor) return null;
+
+  const target =
+    direction === "backward"
+      ? lastNonEmptyText(neighbor)
+      : firstNonEmptyText(neighbor);
+  if (!target) return null;
+
+  const caret = document.createRange();
+
+  if (direction === "backward") {
+    target.deleteData(target.data.length - 1, 1);
+    if (!neighbor.textContent) {
+      neighbor.remove();
+      caret.setStart(firstNonEmptyText(span) ?? span, 0);
+    } else {
+      const end = lastNonEmptyText(neighbor);
+      if (end) caret.setStart(end, end.data.length);
+      else caret.setStart(neighbor, neighbor.childNodes.length);
+    }
+  } else {
+    target.deleteData(0, 1);
+    if (!neighbor.textContent) neighbor.remove();
+    caret.setStart(range.startContainer, range.startOffset);
+  }
+
+  caret.collapse(true);
+  return caret;
+}
+
+/**
+ * Xoá vùng chọn trải qua nhiều span: chỉ xoá phần chữ được chọn trong từng
+ * span, không gộp hay dời chữ. Trả về caret mới, hoặc null nếu vùng chọn
+ * không trải qua nhiều span.
+ */
+export function deleteSelectionAcrossSpans(
+  root: HTMLElement,
+  range: Range
+): Range | null {
+  if (range.collapsed || !root.contains(range.commonAncestorContainer)) {
+    return null;
+  }
+
+  const startSpan = closestLineSpan(range.startContainer, root);
+  const endSpan = closestLineSpan(range.endContainer, root);
+  if (!startSpan || !endSpan || startSpan === endSpan) return null;
+
+  // Chỉ lấy span cấp ngoài (không lấy span lồng bên trong .awspan)
+  const spans = Array.from(root.querySelectorAll<HTMLElement>("span")).filter(
+    (el) => !el.parentElement?.closest("span") && range.intersectsNode(el)
+  );
+  if (spans.length < 2) return null;
+
+  // Lập sẵn các range con trước khi xoá để vị trí không bị lệch
+  const parts = spans.map((el) => {
+    const part = range.cloneRange();
+    if (!el.contains(range.startContainer)) part.setStart(el, 0);
+    if (!el.contains(range.endContainer)) {
+      part.setEnd(el, el.childNodes.length);
+    }
+    return part;
+  });
+
+  parts.forEach((part) => part.deleteContents());
+
+  const caret = parts[0].cloneRange();
+  caret.collapse(true);
+  return caret;
+}
+
+/**
+ * Dọn dòng vừa sửa (§11.2, lớp 2): gỡ span thừa do trình duyệt tự bọc, gộp
+ * text node liền kề, bỏ <br> cuối span. Giữ nguyên span có class hoặc
+ * data-autokey.
+ */
+export function normalizeEditedLine(line: HTMLElement): void {
+  const spans = line.matches(".awspan")
+    ? [line]
+    : Array.from(line.querySelectorAll<HTMLElement>(".awspan"));
+
+  for (const span of spans) {
+    span
+      .querySelectorAll<HTMLElement>("span:not([class]):not([data-autokey])")
+      .forEach((inner) => {
+        inner.replaceWith(...Array.from(inner.childNodes));
+      });
+
+    while (span.lastChild && (span.lastChild as Element).tagName === "BR") {
+      span.lastChild.remove();
+    }
+
+    span.normalize();
+  }
+}
