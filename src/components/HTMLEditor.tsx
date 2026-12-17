@@ -27,6 +27,7 @@ import {
   Square,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HoldButton } from "@/components/HoldButton";
 import {
   Card,
   CardContent,
@@ -505,10 +506,10 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     direction: "increase" | "decrease"
   ) => {
     const root = previewRef.current;
-    if (!root) return;
+    if (!root) return false;
 
     const range = getActiveRange();
-    if (!range) return;
+    if (!range) return false;
 
     const step = 5; // Bước tăng giảm 5pt mỗi lần
     const delta = direction === "increase" ? step : -step;
@@ -554,7 +555,8 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     }
 
     const targetElement = findTargetElement(range.commonAncestorContainer, root);
-    if (targetElement) moveBy(targetElement);
+    if (!targetElement) return false;
+    moveBy(targetElement);
   };
 
   const handleLeftPosition = (direction: "increase" | "decrease") =>
@@ -719,7 +721,7 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
   const handleWidthAdjust = (direction: "increase" | "decrease") => {
     const range = getActiveRange();
-    if (!range) return;
+    if (!range) return false;
 
     const step = 2; // Bước tăng giảm 2pt mỗi lần
 
@@ -728,7 +730,9 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       previewRef.current
     );
 
-    if (targetElement) {
+    if (!targetElement) return false;
+
+    {
       // Lưu background cũ
       const originalBackground = "transparent";
 
@@ -1384,46 +1388,42 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
                   <div className="h-6 w-px bg-gray-300 mx-1"></div>
 
                   <span className="text-xs text-gray-600 mr-2">Vị trí:</span>
-                  <Button
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleLeftPosition("decrease")}
+                    action={() => handleLeftPosition("decrease")}
                     className="h-8 w-8 p-0"
                     title="Di chuyển trái (-5pt)"
                   >
                     <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Button
+                  </HoldButton>
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleLeftPosition("increase")}
+                    action={() => handleLeftPosition("increase")}
                     className="h-8 w-8 p-0"
                     title="Di chuyển phải (+5pt)"
                   >
                     <ChevronRight className="h-4 w-4" />
-                  </Button>
-                  <Button
+                  </HoldButton>
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleTopPosition("decrease")}
+                    action={() => handleTopPosition("decrease")}
                     className="h-8 w-8 p-0"
                     title="Di chuyển lên (-5pt)"
                   >
                     <ChevronUp className="h-4 w-4" />
-                  </Button>
-                  <Button
+                  </HoldButton>
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleTopPosition("increase")}
+                    action={() => handleTopPosition("increase")}
                     className="h-8 w-8 p-0"
                     title="Di chuyển xuống (+5pt)"
                   >
                     <ChevronDown className="h-4 w-4" />
-                  </Button>
+                  </HoldButton>
 
                   {/* Separator */}
                   <div className="h-6 w-px bg-gray-300 mx-1"></div>
@@ -1486,26 +1486,24 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
                     <Maximize2 className="h-4 w-4 mr-1" />
                     400pt
                   </Button>
-                  <Button
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleWidthAdjust("decrease")}
+                    action={() => handleWidthAdjust("decrease")}
                     className="h-8 w-8 p-0"
                     title="Giảm độ rộng (-2pt)"
                   >
                     <Minus className="h-4 w-4" />
-                  </Button>
-                  <Button
+                  </HoldButton>
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onMouseDown={keepSelection}
-                    onClick={() => handleWidthAdjust("increase")}
+                    action={() => handleWidthAdjust("increase")}
                     className="h-8 w-8 p-0"
                     title="Tăng độ rộng (+2pt)"
                   >
                     <Plus className="h-4 w-4" />
-                  </Button>
+                  </HoldButton>
 
                   {/* Separator */}
                   <div className="h-6 w-px bg-gray-300 mx-1"></div>
