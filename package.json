@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
-    "keys:build": "node scripts/build-keys.mjs"
+    "keys:build": "node scripts/build-keys.mjs",
+    "eval": "tsx scripts/eval-autokey.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

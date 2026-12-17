@@ -19,7 +19,7 @@ const schema = z.object({
   suggestions: z.array(z.object({ id: z.string(), key: z.string().nullable() })),
 });
 
-function buildSystem(company: Company): string {
+export function buildAiSystemPrompt(company: Company): string {
   const list = templateKeyList(company)
     .map((k) => `${k.code} — ${k.name}`)
     .join("\n");
@@ -49,7 +49,7 @@ export async function aiSuggest(
   if (blanks.length === 0) return { status: "ok", keys };
 
   const client = opts.client ?? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-  const system = buildSystem(company);
+  const system = buildAiSystemPrompt(company);
 
   // Chia nhóm để output mỗi lần gọi luôn nhỏ: một lô lớn (vd. 91 chỗ trống) từng vượt
   // max_tokens, JSON bị cắt và cả lô thất bại. Nhóm lỗi không kéo theo nhóm khác.
