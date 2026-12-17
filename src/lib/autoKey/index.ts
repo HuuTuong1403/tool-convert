@@ -57,21 +57,41 @@ export async function autoKey(
     const result = await aiSuggest(blanks, opts.aiOptions);
     aiStatus = result.status;
     aiSkipReason = result.reason;
-    if (result.keys.size > 0) {
-      const next = [...reps];
-      for (const b of blanks) {
-        const key = result.keys.get(b.id);
-        if (!key) continue; // không có key hợp lệ: giữ nguyên unknown của luật, không thêm marker mới
-        const idx = next.findIndex(
-          (r) => r.lineIndex === b.lineIndex && r.source === "unknown" && r.start === b.start && r.end === b.end,
-        );
-        const base = { lineIndex: b.lineIndex, start: b.start, end: b.end, key, source: "ai" as const, original: b.original };
-        const rep: Replacement = { ...base, mode: b.original === "" ? "append" : "replace" };
-        if (idx >= 0) next[idx] = { ...next[idx], ...rep };
-        else next.push(rep);
+    const next = [...reps];
+    for (const b of blanks) {
+      const idx = next.findIndex(
+        (r) => r.lineIndex === b.lineIndex && r.source === "unknown" && r.start === b.start && r.end === b.end,
+      );
+      const key = result.keys.get(b.id);
+      if (!key) {
+        // AI chạy được nhưng không có key hợp lệ: đánh dấu unknown để người dùng rà lại (§4.5).
+        // Chỗ trống rỗng sau ":" thì bỏ qua, tránh biến tiêu đề như "Điều 1:" thành "[?]".
+        if (result.status === "ok" && idx < 0 && b.original !== "") {
+          next.push({
+            lineIndex: b.lineIndex,
+            start: b.start,
+            end: b.end,
+            key: null,
+            source: "unknown",
+            original: b.original,
+            mode: "replace",
+          });
+        }
+        continue;
       }
-      reps = next;
+      const rep: Replacement = {
+        lineIndex: b.lineIndex,
+        start: b.start,
+        end: b.end,
+        key,
+        source: "ai",
+        original: b.original,
+        mode: b.original === "" ? "append" : "replace",
+      };
+      if (idx >= 0) next[idx] = { ...next[idx], ...rep };
+      else next.push(rep);
     }
+    reps = next;
   }
 
   if (opts.isAppendix) reps = applyAppendix(reps, lines);
