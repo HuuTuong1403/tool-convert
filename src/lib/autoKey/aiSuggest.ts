@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { isTemplateKey, templateKeyList } from "@/lib/autoKey/config";
+import type { Company } from "@/lib/keyTemplate";
 import type { Blank } from "@/lib/autoKey/types";
 
 export interface AiSuggestResult {
@@ -16,8 +17,8 @@ const schema = z.object({
   suggestions: z.array(z.object({ id: z.string(), key: z.string().nullable() })),
 });
 
-function buildSystem(): string {
-  const list = templateKeyList()
+function buildSystem(company: Company): string {
+  const list = templateKeyList(company)
     .map((k) => `${k.code} — ${k.name}`)
     .join("\n");
   return [
@@ -34,6 +35,7 @@ function buildSystem(): string {
 
 export async function aiSuggest(
   blanks: Blank[],
+  company: Company,
   opts: { client?: AiClient; env?: Record<string, string | undefined> } = {},
 ): Promise<AiSuggestResult> {
   const env = opts.env ?? process.env;
@@ -51,7 +53,7 @@ export async function aiSuggest(
         model: "claude-haiku-5-5",
         max_tokens: 4000,
         output_config: { effort: "low", format: zodOutputFormat(schema) },
-        system: buildSystem(),
+        system: buildSystem(company),
         messages: [
           {
             role: "user",
@@ -65,7 +67,7 @@ export async function aiSuggest(
     if (!res.parsed_output) return { status: "skipped", reason: "Không parse được kết quả", keys };
     const ids = new Set(blanks.map((b) => b.id));
     for (const s of res.parsed_output.suggestions) {
-      if (s.key && ids.has(s.id) && isTemplateKey(s.key)) keys.set(s.id, s.key);
+      if (s.key && ids.has(s.id) && isTemplateKey(s.key, company)) keys.set(s.id, s.key);
     }
     return { status: "ok", keys };
   } catch (err) {

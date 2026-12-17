@@ -15,7 +15,7 @@ describe("processHtml", () => {
     vi.doMock("@/lib/autoKey", () => ({ autoKey: vi.fn().mockRejectedValue(new Error("boom")) }));
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { processHtml } = await import("@/lib/autoKey/pipeline");
-    const r = await processHtml(MINI, { isAppendix: false });
+    const r = await processHtml(MINI, { isAppendix: false, company: "acacy" });
     expect(r.autoKeyReport).toBeNull();
     expect(r.htmlContent).toContain("Ngày sinh:");
   });
@@ -26,7 +26,7 @@ describe("processHtml", () => {
     try {
       vi.resetModules();
       const { processHtml } = await import("@/lib/autoKey/pipeline");
-      const r = await processHtml(loadFixture("ULVTPL.html"), { isAppendix: false });
+      const r = await processHtml(loadFixture("ULVTPL.html"), { isAppendix: false, company: "acacy" });
       expect(r.autoKeyReport?.aiStatus).toBe("disabled");
       expect(r.htmlContent).toContain('data-autokey="rule"');
     } finally {

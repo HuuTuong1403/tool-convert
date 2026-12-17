@@ -1,4 +1,5 @@
 import { parse } from "node-html-parser";
+import type { Company } from "@/lib/keyTemplate";
 import { aiSuggest } from "@/lib/autoKey/aiSuggest";
 import { applyAppendix } from "@/lib/autoKey/appendix";
 import { applyReplacements } from "@/lib/autoKey/apply";
@@ -8,9 +9,10 @@ import { runRules } from "@/lib/autoKey/rules";
 import type { AutoKeyReport, Replacement } from "@/lib/autoKey/types";
 
 export interface AutoKeyOptions {
+  company: Company;
   isAppendix?: boolean;
   ai?: boolean;
-  aiOptions?: Parameters<typeof aiSuggest>[1];
+  aiOptions?: Parameters<typeof aiSuggest>[2];
 }
 
 const PRIORITY = { rule: 0, ai: 1, unknown: 2 } as const;
@@ -43,18 +45,18 @@ function dropOverlaps(reps: Replacement[]): Replacement[] {
 
 export async function autoKey(
   html: string,
-  opts: AutoKeyOptions = {},
+  opts: AutoKeyOptions,
 ): Promise<{ html: string; report: AutoKeyReport }> {
   const root = parse(html);
   const lines = extractLines(root);
-  let reps = runRules(lines);
+  let reps = runRules(lines, opts.company);
 
   let aiStatus: AutoKeyReport["aiStatus"] = "disabled";
   let aiSkipReason: string | undefined;
 
   if (opts.ai !== false) {
     const blanks = detectBlanks(lines, reps);
-    const result = await aiSuggest(blanks, opts.aiOptions);
+    const result = await aiSuggest(blanks, opts.company, opts.aiOptions);
     aiStatus = result.status;
     aiSkipReason = result.reason;
     const next = [...reps];

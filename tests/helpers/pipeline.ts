@@ -19,7 +19,7 @@ import { modifyHtml } from "@/lib/modifyHtml";
 type AutoKeyOpts = Parameters<typeof autoKey>[1];
 
 /** Luồng đầy đủ như route: modifyHtml -> autoKey -> formatHtml. */
-export async function runPipeline(raw: string, opts?: AutoKeyOpts): Promise<string> {
+export async function runPipeline(raw: string, opts: AutoKeyOpts): Promise<string> {
   return formatHtml((await autoKey(modifyHtml(raw), opts)).html);
 }
 
@@ -43,7 +43,7 @@ export function labelKeyPairs(html: string): Map<string, Set<string>> {
   for (const line of lines) {
     for (const m of line.text.matchAll(/\{\{(\w+)\}\}/g)) {
       const key = ALIAS[m[1]] ?? m[1];
-      if (!isValidKey(key)) continue;
+      if (!isValidKey(key, "acacy")) continue;
       const label = labelBefore(line.text.slice(0, m.index));
       if (label === "") continue;
       if (!result.has(label)) result.set(label, new Set());

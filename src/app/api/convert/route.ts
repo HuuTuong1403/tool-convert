@@ -11,15 +11,23 @@ import {
   FileApi,
   UploadFileRequest,
 } from "groupdocs-conversion-cloud";
+import { isCompany } from "@/lib/keyTemplate";
 import { processHtml } from "@/lib/autoKey/pipeline";
 
 export async function POST(request: NextRequest) {
   try {
-    const { filename, isAppendix } = await request.json();
+    const { filename, isAppendix, company } = await request.json();
 
     if (!filename) {
       return NextResponse.json(
         { error: "No filename provided" },
+        { status: 400 }
+      );
+    }
+
+    if (!isCompany(company)) {
+      return NextResponse.json(
+        { error: "Vui lòng chọn công ty (acacy | spiral)" },
         { status: 400 }
       );
     }
@@ -103,6 +111,7 @@ export async function POST(request: NextRequest) {
 
     const processed = await processHtml(htmlContent, {
       isAppendix: isAppendix === true,
+      company,
     });
 
     return NextResponse.json({
