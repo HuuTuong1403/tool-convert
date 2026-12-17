@@ -17,7 +17,7 @@ Tiêu chí hoàn thành:
    - có thêm chỉnh cỡ chữ theo pt;
    - bỏ nhóm "Dấu ngoặc" và nhóm "Chiều cao";
    - các nút −/+ lặp liên tục khi giữ chuột.
-4. Gộp span xong thì div chứa nó tự có `width` (pt), đủ rộng để dòng không bị rớt xuống.
+4. Gộp span xong thì div chứa nó tự có `width` (pt), đủ rộng để dòng không bị rớt xuống. Nếu nội dung dài hơn chỗ trống còn lại trên awpage thì width bằng chỗ trống đó và div có `white-space: pre-line` để chữ xuống dòng.
 
 ## 2. Hiện trạng dữ liệu key
 
@@ -43,7 +43,7 @@ Tiêu chí hoàn thành:
 | Nội dung bộ key mỗi công ty | Toàn bộ key trong Excel của công ty đó, đã bỏ dòng trùng, **trừ `Insal_Contract_Name_*`** |
 | Cách lưu | Mỗi công ty một file JSON, sinh ra từ Excel bằng script (hướng A) |
 | Chọn công ty | Bắt buộc chọn, không có giá trị mặc định, khoá nút xử lý khi chưa chọn; áp dụng cho cả luồng nhập HTML |
-| Width khi gộp span | Đo đúng độ rộng nội dung, làm tròn lên, cộng 2pt; chỉ ghi khi div chưa có width hoặc width hiện tại nhỏ hơn |
+| Width khi gộp span | Đo đúng độ rộng nội dung, làm tròn lên, cộng 2pt; chỉ ghi khi div chưa có width hoặc width hiện tại nhỏ hơn. Dài hơn chỗ trống trên awpage thì width = chỗ trống (làm tròn xuống) + `white-space: pre-line` |
 
 Hai hướng bị loại:
 
@@ -212,8 +212,13 @@ export function getTemplateKeys(company: Company): TemplateKey[];
 
 - Sau khi gộp xong (`handleMergeSpans`) và trước khi đặt lại con trỏ:
   1. Tạo `Range` bao toàn bộ nội dung `parentDiv`, lấy `getBoundingClientRect().width` (px).
-  2. Gọi `const w = fitWidthPt(px, parentDiv.style.width)`.
-  3. Nếu `w !== null` thì ghi `parentDiv.style.width = \`${w}pt\`` và `setCustomWidth(String(w))`.
+  2. Tính `maxPt` = chỗ trống còn lại trên `.awpage` chứa div (mép phải trang − mép trái div, đổi sang pt); không có awpage thì `Infinity`.
+  3. Gọi `const plan = mergeWidthPlan(px, parentDiv.style.width, maxPt)`.
+  4. Nếu `plan.width !== null` thì ghi `parentDiv.style.width = \`${plan.width}pt\`` và `setCustomWidth(String(plan.width))`; nếu `plan.wrap` thì ghi `parentDiv.style.whiteSpace = "pre-line"`.
+- Hàm `mergeWidthPlan(measuredPx, currentWidth, maxPt): { width: number | null; wrap: boolean }` trong `editorDom.ts`:
+  - `need = Math.ceil(pxToPt(measuredPx)) + 2`;
+  - `need > maxPt` thì trả `{ width: Math.floor(maxPt), wrap: true }`;
+  - còn lại trả `{ width: fitWidthPt(measuredPx, currentWidth), wrap: false }`.
 - Hàm `fitWidthPt(measuredPx: number, currentWidth: string): number | null` trong `editorDom.ts`:
   - `need = Math.ceil(pxToPt(measuredPx)) + 2`;
   - `currentWidth` rỗng hoặc không parse được thì trả `need`;
@@ -261,13 +266,14 @@ Vitest (thư mục `tests/`):
   - `clampFontSizePt` (biên 4/72, làm tròn 0.5, NaN);
   - `readFontSizePt` khi style là pt và khi style là px;
   - `fitWidthPt` với 4 trường hợp: rỗng, pt nhỏ hơn, pt lớn hơn, px;
+  - `mergeWidthPlan`: vừa trang (một dòng), dài hơn chỗ trống (width = chỗ trống, `wrap`), không có trang;
   - `getFontSizeTargets` khi vùng chọn collapse và khi chọn nhiều span.
 
 Kiểm tra tay trên trình duyệt:
 
 - Upload xong mới thấy ô chọn công ty và checkbox Phụ lục; nút Convert bị khoá khi chưa chọn công ty.
 - Giữ nút di chuyển thì phần tử chạy liên tục, nhả chuột thì dừng.
-- Gộp span trên một dòng dài thì không bị rớt dòng.
+- Gộp span trên một dòng vừa trang thì không bị rớt dòng; dòng dài hơn trang thì xuống dòng trong phạm vi trang.
 - Menu chuột phải với Spiral hiển thị các key `_01`…
 
 ## 8. Ngoài phạm vi

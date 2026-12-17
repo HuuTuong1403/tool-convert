@@ -46,7 +46,7 @@ import {
   stepFontSizes,
   findTargetElement,
   findTemplateSpan,
-  fitWidthPt,
+  mergeWidthPlan,
   findTokenRangeAtCaret,
   deleteAcrossSpans,
   deleteSelectionAcrossSpans,
@@ -902,19 +902,32 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
         spansToMerge[i].remove();
       }
 
-      // Đo đúng độ rộng nội dung (không xuống dòng) rồi set width (pt) cho div cha
+      // Đo độ rộng nội dung (không xuống dòng) rồi set width (pt) cho div cha.
+      // Dài hơn chỗ trống còn lại trên awpage thì width = chỗ trống + white-space: pre-line.
       const prevWS = parentDiv.style.whiteSpace;
       parentDiv.style.whiteSpace = "nowrap";
-      const measureRange = document.createRange();
-      measureRange.selectNodeContents(parentDiv);
-      const measuredPx = measureRange.getBoundingClientRect().width;
-      parentDiv.style.whiteSpace = prevWS;
+      let measuredPx = 0;
+      try {
+        const measureRange = document.createRange();
+        measureRange.selectNodeContents(parentDiv);
+        measuredPx = measureRange.getBoundingClientRect().width;
+      } finally {
+        parentDiv.style.whiteSpace = prevWS;
+      }
       if (measuredPx > 0) {
-        const fitted = fitWidthPt(measuredPx, parentDiv.style.width);
-        if (fitted !== null) {
-          parentDiv.style.width = `${fitted}pt`;
-          setCustomWidth(String(fitted));
+        const page = parentDiv.closest(".awpage");
+        const maxPt = page
+          ? pxToPt(
+              page.getBoundingClientRect().right -
+                parentDiv.getBoundingClientRect().left,
+            )
+          : Infinity;
+        const plan = mergeWidthPlan(measuredPx, parentDiv.style.width, maxPt);
+        if (plan.width !== null) {
+          parentDiv.style.width = `${plan.width}pt`;
+          setCustomWidth(String(plan.width));
         }
+        if (plan.wrap) parentDiv.style.whiteSpace = "pre-line";
       }
 
       // Đặt con trỏ chuột vào cuối span đã gộp

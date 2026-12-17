@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   clampFontSizePt,
   fitWidthPt,
+  mergeWidthPlan,
   getFontSizeTargets,
   readFontSizePt,
   stepFontSizes,
@@ -186,6 +187,20 @@ describe("fitWidthPt", () => {
     expect(fitWidthPt(400, "300px")).toBe(302);
     expect(fitWidthPt(400, "500px")).toBeNull();
     expect(fitWidthPt(400, "auto")).toBe(302);
+  });
+});
+
+describe("mergeWidthPlan", () => {
+  it("vừa chỗ trống trên trang: giữ một dòng, width như fitWidthPt", () => {
+    expect(mergeWidthPlan(400, "", 500)).toEqual({ width: 302, wrap: false });
+    expect(mergeWidthPlan(400, "350pt", 500)).toEqual({ width: null, wrap: false });
+  });
+  it("dài hơn chỗ trống trên trang: width = chỗ trống, xuống dòng", () => {
+    expect(mergeWidthPlan(800, "", 450.6)).toEqual({ width: 450, wrap: true });
+    expect(mergeWidthPlan(800, "700pt", 450)).toEqual({ width: 450, wrap: true });
+  });
+  it("không có trang (maxPt Infinity) thì như cũ", () => {
+    expect(mergeWidthPlan(800, "", Infinity)).toEqual({ width: 602, wrap: false });
   });
 });
 

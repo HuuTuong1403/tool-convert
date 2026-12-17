@@ -608,3 +608,18 @@ export function fitWidthPt(
   const currentPt = m[2].toLowerCase() === "px" ? pxToPt(value) : value;
   return currentPt < need ? need : null;
 }
+
+// Kế hoạch width sau khi gộp span. maxPt là chỗ trống còn lại trên awpage
+// (từ mép trái div tới mép phải trang). Nội dung dài hơn chỗ trống thì
+// width = chỗ trống và cho xuống dòng (white-space: pre-line); vừa thì giữ một dòng.
+export function mergeWidthPlan(
+  measuredPx: number,
+  currentWidth: string,
+  maxPt: number,
+): { width: number | null; wrap: boolean } {
+  const need = Math.ceil(pxToPt(measuredPx)) + 2;
+  if (Number.isFinite(maxPt) && need > maxPt) {
+    return { width: Math.floor(maxPt), wrap: true };
+  }
+  return { width: fitWidthPt(measuredPx, currentWidth), wrap: false };
+}
