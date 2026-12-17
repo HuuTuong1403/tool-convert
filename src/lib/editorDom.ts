@@ -454,22 +454,70 @@ export function deleteSelectionAcrossSpans(
   return caret;
 }
 
+/** Offset ký tự của caret thu gọn tính từ đầu `line`, null nếu caret ngoài dòng. */
+export function getCaretCharOffset(line: HTMLElement): number | null {
+  const selection = document.getSelection();
+  if (!selection || !selection.rangeCount) return null;
+
+  const range = selection.getRangeAt(0);
+  if (!range.collapsed || !line.contains(range.startContainer)) return null;
+
+  const probe = document.createRange();
+  probe.selectNodeContents(line);
+  probe.setEnd(range.startContainer, range.startOffset);
+  return probe.toString().length;
+}
+
+/** Đặt lại caret thu gọn tại offset ký tự trong `line`. Trả về range đã đặt. */
+export function setCaretCharOffset(
+  line: HTMLElement,
+  offset: number
+): Range | null {
+  const target = locateOffset(getTextNodes(line), offset);
+  const selection = document.getSelection();
+  if (!target || !selection) return null;
+
+  const range = document.createRange();
+  range.setStart(target.node, target.offset);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  return range;
+}
+
+const STRAY_SPAN = "span:not([class]):not([data-autokey])";
+
+function spanNeedsNormalize(span: HTMLElement): boolean {
+  if (span.querySelector(STRAY_SPAN)) return true;
+  if ((span.lastChild as Element | null)?.tagName === "BR") return true;
+  for (let n = span.firstChild; n; n = n.nextSibling) {
+    if (n.nodeType === Node.TEXT_NODE && n.nextSibling?.nodeType === Node.TEXT_NODE) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Dọn dòng vừa sửa (§11.2, lớp 2): gỡ span thừa do trình duyệt tự bọc, gộp
  * text node liền kề, bỏ <br> cuối span. Giữ nguyên span có class hoặc
- * data-autokey.
+ * data-autokey. Dòng không cần dọn thì không đụng tới DOM hay selection;
+ * khi có dọn thì caret được giữ đúng offset ký tự.
+ * Trả về true nếu đã thay đổi DOM.
  */
-export function normalizeEditedLine(line: HTMLElement): void {
+export function normalizeEditedLine(line: HTMLElement): boolean {
   const spans = line.matches(".awspan")
     ? [line]
     : Array.from(line.querySelectorAll<HTMLElement>(".awspan"));
+  const dirty = spans.filter(spanNeedsNormalize);
+  if (!dirty.length) return false;
 
-  for (const span of spans) {
-    span
-      .querySelectorAll<HTMLElement>("span:not([class]):not([data-autokey])")
-      .forEach((inner) => {
-        inner.replaceWith(...Array.from(inner.childNodes));
-      });
+  const caret = getCaretCharOffset(line);
+
+  for (const span of dirty) {
+    span.querySelectorAll<HTMLElement>(STRAY_SPAN).forEach((inner) => {
+      inner.replaceWith(...Array.from(inner.childNodes));
+    });
 
     while (span.lastChild && (span.lastChild as Element).tagName === "BR") {
       span.lastChild.remove();
@@ -477,4 +525,7 @@ export function normalizeEditedLine(line: HTMLElement): void {
 
     span.normalize();
   }
+
+  if (caret !== null) setCaretCharOffset(line, caret);
+  return true;
 }

@@ -75,4 +75,39 @@ describe("normalizeEditedLine", () => {
     const s = document.querySelector(".awspan")!;
     expect(s.innerHTML).toBe(`Ngàysinh<span data-autokey="rule">{{Emp_Birthday}}</span>`);
   });
+
+  it("giữ caret đúng offset sau khi gỡ span thừa", () => {
+    document.body.innerHTML = `<div class="awdiv"><span class="awspan">ab<span style="font-size:11pt">cd</span>ef</span></div>`;
+    const line = document.querySelector<HTMLElement>(".awdiv")!;
+    const inner = line.querySelector("span span")!;
+    const r = document.createRange();
+    r.setStart(inner.firstChild!, 2);
+    r.collapse(true);
+    const sel = document.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(r);
+
+    expect(normalizeEditedLine(line)).toBe(true);
+    const after = sel.getRangeAt(0);
+    expect(after.startContainer.textContent).toBe("abcdef");
+    expect(after.startOffset).toBe(4);
+  });
+
+  it("dòng sạch thì không đụng DOM hay selection", () => {
+    document.body.innerHTML = `<div class="awdiv"><span class="awspan">abc<span data-autokey="rule">{{K}}</span></span></div>`;
+    const line = document.querySelector<HTMLElement>(".awdiv")!;
+    const text = line.querySelector(".awspan")!.firstChild!;
+    const r = document.createRange();
+    r.setStart(text, 1);
+    r.collapse(true);
+    const sel = document.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(r);
+    const html = line.innerHTML;
+
+    expect(normalizeEditedLine(line)).toBe(false);
+    expect(line.innerHTML).toBe(html);
+    expect(sel.getRangeAt(0).startContainer).toBe(text);
+    expect(sel.getRangeAt(0).startOffset).toBe(1);
+  });
 });

@@ -180,7 +180,10 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
       findTargetElement(element, root, []);
     if (!line || line === root || !root.contains(line)) return;
 
-    normalizeEditedLine(line);
+    // normalizeEditedLine tự giữ caret; đồng bộ lại lastRangeRef nếu có đổi DOM
+    if (normalizeEditedLine(line) && selection.rangeCount) {
+      lastRangeRef.current = selection.getRangeAt(0).cloneRange();
+    }
   }, []);
 
   // Backspace/Delete qua ranh giới span: tự xoá để trình duyệt không bọc chữ

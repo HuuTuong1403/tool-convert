@@ -14,8 +14,8 @@ Hướng dẫn cho Claude Code khi làm việc trong repo này.
 Luồng chính:
 
 1. **Upload**: `POST /api/upload` lưu file vào `uploads/` với tên dạng `<timestamp>-<tên gốc>`.
-2. **Convert**: `POST /api/convert` đẩy file lên GroupDocs Conversion Cloud, convert sang HTML, tải kết quả về, lưu một bản trong `uploads/`, xoá file trên cloud, rồi xử lý hậu kỳ bằng `modifyHtml`.
-3. **Nhập HTML trực tiếp** (luồng thay thế): `POST /api/format-html` chỉ chạy `modifyHtml` trên HTML người dùng dán vào.
+2. **Convert**: `POST /api/convert` đẩy file lên GroupDocs Conversion Cloud, convert sang HTML, tải kết quả về, lưu một bản trong `uploads/`, xoá file trên cloud, rồi chạy `processHtml` (`modifyHtml` → `autoKey` → `formatHtml`; `autoKey` lỗi thì quay về HTML của `modifyHtml`). Body nhận thêm `isAppendix`.
+3. **Nhập HTML trực tiếp** (luồng thay thế): `POST /api/format-html` chạy `processHtml` trên HTML người dùng dán vào (cũng nhận `isAppendix`). Với `{ formatOnly: true }` route chỉ chạy `formatHtml`, dùng cho HTML lấy từ preview khi tải xuống / copy.
 4. **Chỉnh sửa**: `HTMLEditor` cho phép xem preview / source, sửa trực tiếp trên preview (contentEditable), căn chỉnh vị trí, kích thước, border, merge span, chèn key template bằng chuột phải, rồi tải xuống hoặc copy HTML.
 
 Tech stack:
@@ -45,7 +45,7 @@ Lưu ý quan trọng:
   - tự bọc `{{...}}` quanh các từ dạng `Emp*_*` / `Insal*_*`.
 
   Khi sửa file này, cần test với file thật trong `uploads/`.
-- `modifyHtml` và `src/lib/autoKey/` (trừ `strip.ts`, `normalize.ts`) chỉ chạy phía server (route handler). `strip.ts` và `normalize.ts` là hàm thuần, dùng được ở client (editor dùng `stripAutoKeyMarks` khi xuất HTML).
+- `modifyHtml.ts`, `autoKey/index.ts`, `autoKey/pipeline.ts` và `autoKey/aiSuggest.ts` chỉ dùng phía server (route handler). Client chỉ được import `autoKey/types`, `autoKey/strip` (editor dùng `stripAutoKeyMarks` khi xuất HTML) và `autoKey/normalize`.
 - Tự gắn key (`src/lib/autoKey/`): luật nằm ở `key_rules.json`, AI (`claude-haiku-5-5`) chỉ xử lý phần luật chưa nhận diện được. Convert không bao giờ thất bại vì `autoKey`: lỗi nào cũng quay về HTML của `modifyHtml`. Span được đánh dấu `data-autokey="rule|ai|unknown"` và phải bị gỡ khi xuất.
 - Danh sách key template nằm ở `key_template.json` (gốc repo, mảng `{ code, name }`), được load qua `src/lib/keyTemplate.ts`. `Key_Template.xlsx` là file nguồn của danh sách này. `KEY_TEMPLATE` trong `src/lib/utils.ts` là bản cũ, hiện không còn chỗ nào dùng.
 - Đơn vị: 1px = 0.75pt (`pxToPt` trong `src/lib/editorDom.ts`).
@@ -81,8 +81,8 @@ src/
 │   ├── globals.css             # Chỉ có @import "tailwindcss"
 │   └── api/                    # Route handlers (server, Node runtime)
 │       ├── upload/route.ts     # Nhận FormData, lưu vào uploads/
-│       ├── convert/route.ts    # GroupDocs Cloud: upload → convert → download → modifyHtml
-│       └── format-html/route.ts# Chạy modifyHtml cho HTML nhập tay
+│       ├── convert/route.ts    # GroupDocs Cloud: upload → convert → download → processHtml
+│       └── format-html/route.ts# processHtml cho HTML nhập tay (isAppendix); formatOnly chỉ format
 ├── components/                 # Feature components (đều là client components)
 │   ├── FileUpload.tsx          # Drag & drop / chọn file .doc(x), gọi /api/upload
 │   ├── ConversionHandler.tsx   # Nút convert, gọi /api/convert
@@ -97,11 +97,13 @@ src/
     ├── editorDom.ts            # Helper DOM cho HTMLEditor: tìm element đích, token {{...}},
     │                           #   caret/range, các dòng đang chọn, pxToPt, gộp span
     │                           #   (mergeSpanTexts), xoá qua ranh giới span, normalizeEditedLine
-    ├── cleanHtml.ts            # Làm sạch HTML sau modifyHtml (bỏ transform, border trang...)
+    ├── cleanHtml.ts            # Hàm thuần: làm sạch HTML sau modifyHtml (bỏ transform, border trang...)
     ├── formatHtml.ts           # Format HTML bằng `pretty` (server, route format-html)
-    ├── autoKey/                # Pipeline tự gắn key: rules, detectBlanks, apply, appendix,
-    │                           #   aiSuggest (Anthropic), pipeline/index (orchestrator);
-    │                           #   strip.ts và normalize.ts dùng được ở client
+    ├── autoKey/                # Pipeline tự gắn key:
+    │                           #   index.ts (autoKey), pipeline.ts (processHtml), config.ts,
+    │                           #   lines.ts, types.ts, rules.ts, detectBlanks.ts,
+    │                           #   aiSuggest.ts (Anthropic), appendix.ts, apply.ts,
+    │                           #   strip.ts, normalize.ts
     └── keyTemplate.ts          # Load key_template.json → templateKeys
 ```
 
