@@ -7,6 +7,8 @@ export function normalize(s: string): string {
     .replace(/Đ/g, "d")
     .toLowerCase()
     .replace(/_/g, " ")
+    // Bullet font Symbol/Wingdings của Word (vd. U+F0A7) nằm ở vùng Private Use, coi như khoảng trắng
+    .replace(/[\uE000-\uF8FF]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^[•\-–]\s*/, "")
