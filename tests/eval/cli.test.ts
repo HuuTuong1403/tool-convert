@@ -9,12 +9,17 @@ let tmpCases = "";
 let tmpReports = "";
 
 function run(...args: string[]) {
+  return runWith({ AUTOKEY_AI_ENABLED: "false" }, ...args);
+}
+
+function runWith(extra: Record<string, string>, ...args: string[]) {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     EVAL_CASES_DIR: tmpCases,
     EVAL_REPORTS_DIR: tmpReports,
-    AUTOKEY_AI_ENABLED: "false",
   };
+  delete env.AUTOKEY_AI_ENABLED;
+  Object.assign(env, extra);
   delete env.ANTHROPIC_API_KEY; // không bao giờ gọi API thật trong test
   return spawnSync("npx", ["tsx", "scripts/eval-autokey.ts", ...args], { env, shell: true, encoding: "utf8" });
 }
@@ -70,6 +75,15 @@ describe("npm run eval", () => {
     const r = run("--ai");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("--yes");
+    expect(fs.readdirSync(tmpReports)).toHaveLength(0);
+  }, 60_000);
+
+  it("--ai --yes không có key: exit 1, không ghi báo cáo", () => {
+    seed();
+    // AUTOKEY_AI_ENABLED để trống: chỉ thiếu key mới làm aiSuggest trả "disabled"
+    const r = runWith({}, "--ai", "--yes");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("ANTHROPIC_API_KEY");
     expect(fs.readdirSync(tmpReports)).toHaveLength(0);
   }, 60_000);
 

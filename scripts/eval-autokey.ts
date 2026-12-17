@@ -87,13 +87,33 @@ async function main() {
   }
 
   const mode = opts.ai ? "ai" : "rules";
-  const scored: { c: EvalCase; score: CaseScore }[] = [];
+  const scored: { c: EvalCase; score: CaseScore; aiStatus: string }[] = [];
+  const aiWarnings: string[] = [];
+  let aiDisabled = false;
   for (const c of cases) {
-    const out = (
-      await autoKey(modifyHtml(c.raw), { company: c.meta.company, isAppendix: c.meta.isAppendix, ai: opts.ai })
-    ).html;
-    scored.push({ c, score: scoreCase(out, c.final) });
+    const res = await autoKey(modifyHtml(c.raw), {
+      company: c.meta.company,
+      isAppendix: c.meta.isAppendix,
+      ai: opts.ai,
+    });
+    const { aiStatus, aiSkipReason } = res.report;
+    if (opts.ai) {
+      if (aiStatus === "disabled") aiDisabled = true;
+      else if (aiStatus === "skipped" || aiSkipReason) {
+        aiWarnings.push(`Cảnh báo: ${c.name}: AI ${aiStatus}${aiSkipReason ? ` (${aiSkipReason})` : ""}`);
+      }
+    }
+    scored.push({ c, score: scoreCase(res.html, c.final), aiStatus });
   }
+  if (aiDisabled) {
+    // Không ghi báo cáo: kết quả chỉ có luật nhưng sẽ bị gắn nhãn "ai", làm sai mốc so sánh.
+    console.error(
+      "Lỗi: AI đang tắt (thiếu ANTHROPIC_API_KEY hoặc AUTOKEY_AI_ENABLED=false). " +
+        "tsx không nạp .env.local; hãy export ANTHROPIC_API_KEY trong shell rồi chạy lại.",
+    );
+    process.exit(1);
+  }
+  for (const w of aiWarnings) console.warn(w);
   const totals = summarize(scored.map((s) => s.score));
 
   if (opts.json) {
@@ -130,9 +150,10 @@ async function main() {
   const report = {
     mode,
     totals,
-    cases: scored.map(({ c, score: s }) => ({
+    cases: scored.map(({ c, score: s, aiStatus }) => ({
       name: c.name,
       company: c.meta.company,
+      aiStatus,
       counts: s.counts,
       precision: s.precision,
       recall: s.recall,
