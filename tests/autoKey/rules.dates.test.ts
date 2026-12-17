@@ -52,4 +52,11 @@ describe("runRules: ngày tháng", () => {
       "Insal_End_Date",
     ]);
   });
+
+  it("hai luật trong cùng lớp không chồng lấn nhau", () => {
+    const rs = one("Từ ngày …… đến ngày …… tháng …… năm ……");
+    for (const a of rs) for (const b of rs) if (a !== b) expect(a.start < b.end && b.start < a.end).toBe(false);
+    // Bộ ngày-tháng-năm đầy đủ thắng; cụm "từ ngày … đến ngày …" bị bỏ vì chồng lấn.
+    expect(rs.map((r) => r.key)).toEqual(["Insal_Date_Day", "Insal_Date_Month", "Insal_Date_Year"]);
+  });
 });

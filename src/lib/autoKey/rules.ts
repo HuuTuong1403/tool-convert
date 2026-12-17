@@ -289,7 +289,8 @@ const dateLayer: Layer = {
         const [s, e] = m.indices![g];
         spans.push([map[s], map[e]]);
       }
-      if (spans.some(([s, e]) => !isFree(s, e))) return;
+      // isFree không thấy `out` của chính lớp này nên phải tự kiểm tra chồng lấn với nó.
+      if (spans.some(([s, e]) => !isFree(s, e) || out.some((r) => overlaps([s, e], [r.start, r.end])))) return;
       spans.forEach(([start, end], g) =>
         out.push({
           lineIndex: line.index,
