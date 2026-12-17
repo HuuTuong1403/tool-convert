@@ -100,3 +100,17 @@ describe("runRules: nhãn + chỗ trống", () => {
     expect(k(doc(["Điện thoại: …… đồng/tháng"]))).not.toContain("Emp_Phone");
   });
 });
+
+describe("runRules: chỗ trống có chữ theo sau ở cuối dòng", () => {
+  it("nhãn đã biết + chuỗi chấm rồi chữ vẫn gắn key", () => {
+    expect(k(doc(["1.3", "Địa điểm làm việc", ":…………….", " ", "hoặc", " địa điểm khác theo kế hoạch"]))).toEqual([
+      "Insal_WorkingLocation",
+    ]);
+  });
+  it("không có chuỗi chấm thì vẫn coi phần chữ là giá trị", () => {
+    expect(k(doc(["Địa điểm làm việc: Hà Nội hoặc nơi khác"]))).toEqual([]);
+  });
+  it("nhãn lạ + chấm + chữ không gắn", () => {
+    expect(k(doc(["Ghi chú: ……… hoặc khác"]))).toEqual([]);
+  });
+});

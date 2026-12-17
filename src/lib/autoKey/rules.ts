@@ -53,15 +53,30 @@ function resolveMergeField(name: string, config: RulesConfig, company: Company):
   return findKeyByName(n, company);
 }
 
+// Field không có trong mergeFields / tên key: ưu tiên nhãn đứng ngay trước dấu ':' liền trước field
+// ("Địa chỉ cư trú: «Địa_chỉ_tạm_trú»" theo nhãn → Emp_PerAddress), rồi tới chính tên field như một nhãn.
+function mergeFieldByLabel(name: string, start: number, ctx: LayerContext): string | null {
+  const before = ctx.line.text.slice(0, start).trimEnd();
+  if (before.endsWith(":")) {
+    const head = before.slice(0, -1);
+    const cut = Math.max(head.lastIndexOf(":"), head.lastIndexOf("»"), head.lastIndexOf("}}"));
+    const rawLabel = head.slice(cut + 1).trim();
+    const byLabel = rawLabel ? resolveLabel(rawLabel, ctx, [])?.key : null;
+    if (byLabel) return byLabel;
+  }
+  return matchConfigLabel(labelName(name), name, ctx, false);
+}
+
 const mergeFieldLayer: Layer = {
   name: "mergeField",
-  run({ line, config, company, isFree }) {
+  run(ctx) {
+    const { line, config, company, isFree } = ctx;
     const out: Replacement[] = [];
     for (const m of line.text.matchAll(/«\s*([^«»]+?)\s*»/g)) {
       const start = m.index!;
       const end = start + m[0].length;
       if (!isFree(start, end)) continue;
-      const key = resolveMergeField(m[1], config, company);
+      const key = resolveMergeField(m[1], config, company) ?? mergeFieldByLabel(m[1], start, ctx);
       out.push({
         lineIndex: line.index,
         start,
@@ -211,7 +226,15 @@ const labelLayer: Layer = {
       }
       // "Tại" + chấm/[…] không có dấu ':' vẫn là nhãn kế tiếp.
       const tai = TAI_WITH_BLANK.exec(rest.trimStart());
-      if (!tai) return;
+      if (!tai) {
+        // "Nhãn: ……. hoặc …": có chuỗi chấm thì đó vẫn là chỗ trống, phần chữ sau là chú thích.
+        // Chỉ gắn khi nhãn ra key cụ thể để không sinh unknown cho các câu văn có dấu ':'.
+        if (pending && lead[2]) {
+          const hit = resolveLabel(pending.label, ctx, out);
+          if (hit?.key) emit(hit, slotOf(pending.colon, from, lead));
+        }
+        return;
+      }
       if (pending) emit(resolveLabel(pending.label, ctx, out), slotOf(pending.colon, from, lead));
       const restStart = from + lead[0].length + (rest.length - rest.trimStart().length);
       const blankStart = restStart + tai[0].indexOf(tai[1]);

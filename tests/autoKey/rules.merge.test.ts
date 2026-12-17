@@ -65,3 +65,29 @@ describe("runRules: phụ cấp", () => {
     expect(keysOf(allow("Tiền ăn giữa ca", ""))[0]).toEqual(["", "Insal_Contract_Value_1", "rule", "append"]);
   });
 });
+
+describe("runRules: merge field không có trong mergeFields", () => {
+  it("tên field khớp luật nhãn", () => {
+    expect(keysOf(L("1. Tên tôi là: «Họ_và_tên» Quốc tịch: Việt Nam"))[0]).toEqual([
+      "«Họ_và_tên»",
+      "Emp_Name",
+      "rule",
+      "replace",
+    ]);
+  });
+  it("tên field lạ nhưng nhãn trước dấu ':' khớp luật", () => {
+    expect(keysOf(L("Giới tính: «GT_xyz»"))[0]).toEqual(["«GT_xyz»", "Emp_Sex", "rule", "replace"]);
+  });
+  it("cả field lẫn nhãn đều lạ thì vẫn unknown", () => {
+    expect(keysOf(L("Ghi chú: «Field_lạ_abc»"))[0][2]).toBe("unknown");
+  });
+});
+
+describe("runRules: merge field — nhãn trước ':' thắng tên field", () => {
+  it("Địa chỉ cư trú: «Địa_chỉ_tạm_trú» → Emp_PerAddress", () => {
+    expect(keysOf(L("4. Địa chỉ cư trú: «Địa_chỉ_tạm_trú»."))[0][1]).toBe("Emp_PerAddress");
+  });
+  it("không có nhãn trước thì dùng tên field", () => {
+    expect(keysOf(L("«Họ_và_tên»"))[0][1]).toBe("Emp_Name");
+  });
+});
