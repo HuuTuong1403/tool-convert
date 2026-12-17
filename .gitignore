@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# app data
+/uploads/
+
+# superpowers sdd workspace
+/.superpowers/

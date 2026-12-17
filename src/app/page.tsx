@@ -1,103 +1,304 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  RefreshCw,
+  Code,
+  Upload,
+} from "lucide-react";
+import { FileUpload } from "@/components/FileUpload";
+import { ConversionHandler } from "@/components/ConversionHandler";
+import { HTMLEditor } from "@/components/HTMLEditor";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+
+type AlertType = "success" | "error" | "info";
+
+interface Alert {
+  type: AlertType;
+  message: string;
+}
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [inputMode, setInputMode] = useState<"file" | "html">("file");
+  const [uploadedFile, setUploadedFile] = useState<{
+    filename: string;
+    originalName: string;
+  } | null>(null);
+  const [htmlData, setHtmlData] = useState<{
+    htmlContent: string;
+    outputFilename: string;
+  } | null>(null);
+  const [htmlInput, setHtmlInput] = useState("");
+  const [isFormattingHtml, setIsFormattingHtml] = useState(false);
+  const [alert, setAlert] = useState<Alert | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const showAlert = (type: AlertType, message: string) => {
+    setAlert({ type, message });
+    setTimeout(() => setAlert(null), 5000);
+  };
+
+  const handleUploadSuccess = (data: {
+    filename: string;
+    originalName: string;
+  }) => {
+    setUploadedFile(data);
+    setHtmlData(null); // Reset HTML data when new file is uploaded
+    showAlert("success", "File upload thành công!");
+  };
+
+  const handleUploadError = (error: string) => {
+    showAlert("error", `Upload failed: ${error}`);
+  };
+
+  const handleConversionSuccess = (data: {
+    htmlContent: string;
+    outputFilename: string;
+  }) => {
+    setHtmlData(data);
+    showAlert("success", "Chuyển đổi thành công!");
+  };
+
+  const handleConversionError = (error: string) => {
+    showAlert("error", `Conversion failed: ${error}`);
+  };
+
+  const handleHtmlSave = (newContent: string) => {
+    if (htmlData) {
+      setHtmlData({ ...htmlData, htmlContent: newContent });
+      showAlert("success", "HTML đã được cập nhật!");
+    }
+  };
+
+  const handleHtmlDelete = () => {
+    setHtmlData(null);
+    showAlert("info", "HTML đã được xóa");
+  };
+
+  const handleReset = () => {
+    setUploadedFile(null);
+    setHtmlData(null);
+    setHtmlInput("");
+    setAlert(null);
+  };
+
+  const handleHtmlInputSubmit = async () => {
+    if (!htmlInput.trim()) {
+      showAlert("error", "Vui lòng nhập nội dung HTML");
+      return;
+    }
+
+    setIsFormattingHtml(true);
+    try {
+      const response = await fetch("/api/format-html", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ htmlContent: htmlInput }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        showAlert("error", data.error || "Định dạng HTML thất bại");
+        return;
+      }
+
+      const outputFilename = `custom-${Date.now()}.html`;
+      setHtmlData({
+        htmlContent: data.htmlContent,
+        outputFilename,
+      });
+      showAlert("success", "HTML đã được tải và định dạng thành công!");
+    } catch {
+      showAlert("error", "Lỗi mạng khi định dạng HTML");
+    } finally {
+      setIsFormattingHtml(false);
+    }
+  };
+
+  const handleInputModeChange = (mode: "file" | "html") => {
+    setInputMode(mode);
+    // Reset data when switching modes
+    setUploadedFile(null);
+    setHtmlData(null);
+    setHtmlInput("");
+    setAlert(null);
+  };
+
+  const getAlertIcon = (type: AlertType) => {
+    switch (type) {
+      case "success":
+        return <CheckCircle2 className="h-4 w-4" />;
+      case "error":
+        return <AlertCircle className="h-4 w-4" />;
+      case "info":
+        return <AlertCircle className="h-4 w-4" />;
+      default:
+        return null;
+    }
+  };
+
+  const getAlertColor = (type: AlertType) => {
+    switch (type) {
+      case "success":
+        return "bg-green-50 text-green-700 border-green-200";
+      case "error":
+        return "bg-red-50 text-red-700 border-red-200";
+      case "info":
+        return "bg-blue-50 text-blue-700 border-blue-200";
+      default:
+        return "";
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 py-8">
+      <div className="container mx-auto px-4 space-y-8">
+        {/* Header */}
+        <div className="text-center space-y-4">
+          <h1 className="text-4xl font-bold text-gray-900">
+            DOCX to HTML Converter
+          </h1>
+          <p className="text-lg text-gray-600">
+            Chuyển đổi file Word (.docx) sang HTML hoặc nhập HTML trực tiếp với
+            khả năng xem, chỉnh sửa và tải xuống
+          </p>
+
+          {/* Input Mode Toggle */}
+          <div className="flex justify-center gap-2">
+            <Button
+              variant={inputMode === "file" ? "default" : "outline"}
+              onClick={() => handleInputModeChange("file")}
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              Upload File
+            </Button>
+            <Button
+              variant={inputMode === "html" ? "default" : "outline"}
+              onClick={() => handleInputModeChange("html")}
+            >
+              <Code className="h-4 w-4 mr-2" />
+              Nhập HTML
+            </Button>
+          </div>
+
+          {(uploadedFile || htmlData || htmlInput) && (
+            <Button variant="outline" onClick={handleReset}>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Bắt đầu lại
+            </Button>
+          )}
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        {/* Alert */}
+        {alert && (
+          <Card className={`border ${getAlertColor(alert.type)}`}>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2">
+                {getAlertIcon(alert.type)}
+                <span className="font-medium">{alert.message}</span>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Steps */}
+        <div className="space-y-8">
+          {inputMode === "file" ? (
+            <>
+              {/* Step 1: File Upload */}
+              <div className="space-y-4">
+                <h2 className="text-2xl font-semibold text-gray-800">
+                  Bước 1: Upload File DOCX
+                </h2>
+                <FileUpload
+                  onUploadSuccess={handleUploadSuccess}
+                  onUploadError={handleUploadError}
+                />
+              </div>
+
+              {/* Step 2: Conversion */}
+              {uploadedFile && (
+                <div className="space-y-4">
+                  <h2 className="text-2xl font-semibold text-gray-800">
+                    Bước 2: Chuyển đổi sang HTML
+                  </h2>
+                  <ConversionHandler
+                    uploadedFile={uploadedFile}
+                    onConversionSuccess={handleConversionSuccess}
+                    onConversionError={handleConversionError}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {/* HTML Input Mode */}
+              <div className="space-y-4">
+                <h2 className="text-2xl font-semibold text-gray-800">
+                  Bước 1: Nhập HTML trực tiếp
+                </h2>
+                <Card>
+                  <CardContent className="p-6 space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium text-gray-700">
+                        Nhập mã HTML của bạn:
+                      </label>
+                      <Textarea
+                        value={htmlInput}
+                        onChange={(e) => setHtmlInput(e.target.value)}
+                        className="font-mono text-sm min-h-[300px]"
+                        placeholder="Nhập mã HTML của bạn vào đây...&#10;&#10;Ví dụ:&#10;<html>&#10;<head><title>Tài liệu của tôi</title></head>&#10;<body>&#10;<h1>Tiêu đề</h1>&#10;<p>Đoạn văn bản...</p>&#10;</body>&#10;</html>"
+                      />
+                    </div>
+                    <Button
+                      onClick={handleHtmlInputSubmit}
+                      disabled={isFormattingHtml}
+                      className="w-full"
+                    >
+                      {isFormattingHtml ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                          Đang định dạng HTML...
+                        </>
+                      ) : (
+                        <>
+                          <Code className="h-4 w-4 mr-2" />
+                          Tải HTML
+                        </>
+                      )}
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          )}
+
+          {/* HTML Editor - appears for both modes */}
+          {htmlData && (
+            <div className="space-y-4">
+              <h2 className="text-2xl font-semibold text-gray-800">
+                {inputMode === "file"
+                  ? "Bước 3: Xem và chỉnh sửa HTML"
+                  : "Bước 2: Xem và chỉnh sửa HTML"}
+              </h2>
+              <HTMLEditor
+                htmlData={htmlData}
+                onSave={handleHtmlSave}
+                onDelete={handleHtmlDelete}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="text-center text-gray-500 text-sm pt-8 border-t">
+          <p>Powered by GroupDocs.Conversion & ShadcnUI</p>
+        </div>
+      </div>
     </div>
   );
 }
