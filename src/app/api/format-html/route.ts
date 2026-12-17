@@ -34,7 +34,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       message: "HTML formatted successfully",
       htmlContent: formattedHtml,
-      rawHtml: htmlContent,
       autoKeyReport,
     });
   } catch (error) {

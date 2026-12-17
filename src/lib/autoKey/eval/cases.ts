@@ -24,6 +24,32 @@ export function reportsDir(): string {
   return process.env.EVAL_REPORTS_DIR ?? path.join(process.cwd(), "eval", "reports");
 }
 
+// EVAL_UPLOADS_DIR chỉ dùng cho test; app luôn đọc uploads/ trong thư mục dự án.
+export function uploadsDir(): string {
+  return process.env.EVAL_UPLOADS_DIR ?? path.join(process.cwd(), "uploads");
+}
+
+/**
+ * Đọc HTML thô mà /api/convert đã lưu trong uploads/ (tên file `rawFile` do route trả về).
+ * Chỉ nhận tên file trần (không "/", "\\", "..", không đường dẫn tuyệt đối). Trả null nếu
+ * tên không hợp lệ hoặc file không tồn tại.
+ */
+export function readUploadedRaw(rawFile: string): string | null {
+  if (
+    !rawFile ||
+    rawFile.includes("/") ||
+    rawFile.includes("\\") ||
+    rawFile.includes("..") ||
+    path.isAbsolute(rawFile) ||
+    path.basename(rawFile) !== rawFile
+  ) {
+    return null;
+  }
+  const file = path.join(uploadsDir(), rawFile);
+  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return null;
+  return fs.readFileSync(file, "utf8");
+}
+
 /** Tên file → slug: bỏ đuôi, bỏ dấu, chỉ [a-z0-9-], tối đa 60 ký tự; rỗng → "mau". */
 export function slugify(name: string): string {
   const base = name.replace(/\.[A-Za-z0-9]{1,5}$/, "");

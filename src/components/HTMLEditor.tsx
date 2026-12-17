@@ -68,12 +68,23 @@ interface HTMLEditorProps {
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
     company?: Company | null;
+    // HTML thô để lưu mẫu: rawHtml (luồng dán HTML) hoặc rawFile (tên file convert trong uploads/)
     rawHtml?: string;
+    rawFile?: string;
     isAppendix?: boolean;
     sourceName?: string;
   } | null;
   onDelete: () => void;
   onSave: (newContent: string) => void;
+}
+
+// Thông báo khi lưu mẫu thất bại: kèm lỗi chi tiết từ server (error / details) nếu có.
+function saveCaseErrorMessage(data: { error?: unknown; details?: unknown }): string {
+  const parts = ["Không lưu được mẫu"];
+  for (const v of [data.error, data.details]) {
+    if (typeof v === "string" && v && !parts.includes(v)) parts.push(v);
+  }
+  return parts.join(": ");
 }
 
 const AUTOKEY_CSS = `
@@ -104,6 +115,9 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
   const [htmlInput, setHtmlInput] = useState("");
   const [debouncedHtmlInput, setDebouncedHtmlInput] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  // Đang gửi "Lưu làm mẫu chấm điểm": khoá nút để bấm đôi không lưu hai mẫu.
+  const [isSavingCase, setIsSavingCase] = useState(false);
+  const savingCaseRef = useRef(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -482,7 +496,8 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
   // Lưu HTML gốc + HTML đã sửa làm mẫu chấm điểm (eval case)
   const handleSaveEvalCase = async () => {
-    if (!htmlData?.rawHtml || !htmlData.company) return;
+    if ((!htmlData?.rawHtml && !htmlData?.rawFile) || !htmlData.company) return;
+    if (savingCaseRef.current) return;
     const html = getLatestHtml();
     const unknownCount = (html.match(/data-autokey="unknown"/g) ?? []).length;
     if (
@@ -491,26 +506,31 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     ) {
       return;
     }
+    savingCaseRef.current = true;
+    setIsSavingCase(true);
     try {
       const res = await fetch("/api/eval-case", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          rawHtml: htmlData.rawHtml,
+          ...(htmlData.rawHtml ? { rawHtml: htmlData.rawHtml } : { rawFile: htmlData.rawFile }),
           finalHtml: stripAutoKeyMarks(html),
           company: htmlData.company,
           isAppendix: htmlData.isAppendix ?? false,
           sourceName: htmlData.sourceName ?? htmlData.outputFilename,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         alert(`Đã lưu mẫu: ${data.dir}`);
       } else {
-        alert(data.error ?? "Không lưu được mẫu");
+        alert(saveCaseErrorMessage(data));
       }
-    } catch {
-      alert("Không lưu được mẫu");
+    } catch (error) {
+      alert(saveCaseErrorMessage({ details: error instanceof Error ? error.message : undefined }));
+    } finally {
+      savingCaseRef.current = false;
+      setIsSavingCase(false);
     }
   };
 
@@ -1663,15 +1683,19 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
               <Button
                 variant="outline"
                 onClick={handleSaveEvalCase}
-                disabled={!htmlData?.rawHtml || !htmlData?.company}
+                disabled={
+                  isSavingCase ||
+                  (!htmlData?.rawHtml && !htmlData?.rawFile) ||
+                  !htmlData?.company
+                }
                 title={
-                  !htmlData?.rawHtml || !htmlData?.company
+                  (!htmlData?.rawHtml && !htmlData?.rawFile) || !htmlData?.company
                     ? "Chỉ lưu được mẫu vừa convert hoặc vừa nhập HTML"
                     : undefined
                 }
               >
                 <FlaskConical className="h-4 w-4 mr-1" />
-                Lưu làm mẫu chấm điểm
+                {isSavingCase ? "Đang lưu mẫu..." : "Lưu làm mẫu chấm điểm"}
               </Button>
             </>
           ) : isPreviewEditing ? (

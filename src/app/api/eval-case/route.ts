@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isCompany } from "@/lib/keyTemplate";
-import { saveCase } from "@/lib/autoKey/eval/cases";
+import { readUploadedRaw, saveCase } from "@/lib/autoKey/eval/cases";
 
+// HTML thô lấy từ `rawHtml` (luồng dán HTML) hoặc `rawFile` (tên file HTML thô /api/convert đã lưu trong uploads/).
 export async function POST(request: NextRequest) {
   try {
-    const { rawHtml, finalHtml, company, isAppendix, sourceName } = await request.json();
+    const { rawHtml: rawInput, rawFile, finalHtml, company, isAppendix, sourceName } = await request.json();
 
     if (!isCompany(company)) {
       return NextResponse.json(
@@ -12,10 +13,18 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    if (
-      typeof rawHtml !== "string" || !rawHtml ||
-      typeof finalHtml !== "string" || !finalHtml
-    ) {
+
+    let rawHtml: string | null = typeof rawInput === "string" && rawInput ? rawInput : null;
+    if (!rawHtml && rawFile !== undefined) {
+      rawHtml = typeof rawFile === "string" ? readUploadedRaw(rawFile) : null;
+      if (rawHtml === null) {
+        return NextResponse.json(
+          { error: "File HTML gốc không hợp lệ hoặc không còn trong uploads/" },
+          { status: 400 }
+        );
+      }
+    }
+    if (!rawHtml || typeof finalHtml !== "string" || !finalHtml) {
       return NextResponse.json({ error: "Thiếu HTML để lưu mẫu" }, { status: 400 });
     }
 

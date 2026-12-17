@@ -37,7 +37,9 @@ export default function Home() {
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
     company?: Company | null;
+    // HTML thô để lưu mẫu chấm điểm: rawHtml (luồng dán HTML) hoặc rawFile (file convert đã lưu trong uploads/)
     rawHtml?: string;
+    rawFile?: string;
     isAppendix?: boolean;
     sourceName?: string;
   } | null>(null);
@@ -71,14 +73,14 @@ export default function Home() {
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
     company: Company;
-    rawHtml?: string;
+    rawFile?: string;
   }) => {
     setHtmlData({
       htmlContent: data.htmlContent,
       outputFilename: data.outputFilename,
       autoKeyReport: data.autoKeyReport ?? null,
       company: data.company,
-      rawHtml: data.rawHtml,
+      rawFile: data.rawFile,
       isAppendix,
       sourceName: uploadedFile?.originalName,
     });
@@ -121,13 +123,14 @@ export default function Home() {
     }
 
     const submitCompany = company;
+    const submitHtml = htmlInput;
     setIsFormattingHtml(true);
     try {
       const response = await fetch("/api/format-html", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          htmlContent: htmlInput,
+          htmlContent: submitHtml,
           isAppendix,
           company: submitCompany,
         }),
@@ -146,7 +149,7 @@ export default function Home() {
         outputFilename,
         autoKeyReport: data.autoKeyReport ?? null,
         company: submitCompany,
-        rawHtml: data.rawHtml,
+        rawHtml: submitHtml, // server không trả lại HTML thô: dùng đúng HTML đã gửi lên
         isAppendix,
         sourceName: "html-input",
       });

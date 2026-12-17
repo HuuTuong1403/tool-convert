@@ -1,4 +1,4 @@
-import { join } from "path";
+import { basename, join } from "path";
 import { readFile, writeFile } from "fs/promises";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -118,7 +118,8 @@ export async function POST(request: NextRequest) {
       message: "Conversion successful",
       outputFilename,
       htmlContent: processed.htmlContent,
-      rawHtml: htmlContent,
+      // Tên file HTML thô đã lưu ở uploads/ (trước processHtml): nút "Lưu làm mẫu chấm điểm" gửi lại tên này.
+      rawFile: basename(outputFilename),
       autoKeyReport: processed.autoKeyReport,
       inputFilename: filename,
     });
