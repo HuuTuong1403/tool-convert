@@ -11,7 +11,7 @@ import { parse } from "node-html-parser";
 import { autoKey } from "@/lib/autoKey";
 import { extractLines } from "@/lib/autoKey/lines";
 import { isValidKey } from "@/lib/autoKey/config";
-import { normalize } from "@/lib/autoKey/normalize";
+import { labelBefore } from "@/lib/autoKey/eval/label";
 import { stripAutoKeyMarks } from "@/lib/autoKey/strip";
 import { formatHtml } from "@/lib/formatHtml";
 import { modifyHtml } from "@/lib/modifyHtml";
@@ -25,16 +25,6 @@ export async function runPipeline(raw: string, opts: AutoKeyOpts): Promise<strin
 
 // Golden dùng "Emp_TaxNumber", key chuẩn là "Emp_Tax_Number" (alias duy nhất được phép).
 const ALIAS: Record<string, string> = { Emp_Tax_Number: "Emp_TaxNumber" };
-
-/** Nhãn của một token: tối đa 4 từ đứng ngay trước, bỏ ":" và số mục, rồi normalize. */
-function labelBefore(prefix: string): string {
-  const words = prefix
-    .replace(/\{\{\w+\}\}/g, " ")
-    .replace(/:/g, " ")
-    .split(/\s+/)
-    .filter((w) => w !== "" && !/^\d+(\.\d+)*\.?$/.test(w));
-  return normalize(words.slice(-4).join(" "));
-}
 
 /** Với mỗi dòng, mỗi {{key}} thêm key vào tập của nhãn đứng trước nó. */
 export function labelKeyPairs(html: string): Map<string, Set<string>> {
