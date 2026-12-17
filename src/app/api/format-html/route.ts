@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { modifyHtml } from "@/lib/modifyHtml";
+import { formatHtml } from "@/lib/formatHtml";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,7 +13,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const formattedHtml = modifyHtml(htmlContent);
+    const formattedHtml = formatHtml(modifyHtml(htmlContent));
 
     return NextResponse.json({
       message: "HTML formatted successfully",

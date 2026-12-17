@@ -12,6 +12,7 @@ import {
   UploadFileRequest,
 } from "groupdocs-conversion-cloud";
 import { modifyHtml } from "@/lib/modifyHtml";
+import { formatHtml } from "@/lib/formatHtml";
 
 export async function POST(request: NextRequest) {
   try {
@@ -104,7 +105,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       message: "Conversion successful",
       outputFilename,
-      htmlContent: modifyHtml(htmlContent),
+      htmlContent: formatHtml(modifyHtml(htmlContent)),
       inputFilename: filename,
     });
   } catch (error) {

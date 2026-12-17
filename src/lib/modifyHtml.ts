@@ -1,4 +1,4 @@
-import pretty from "pretty";
+import { filterInlineStyle, rewriteAwpageRule } from "@/lib/cleanHtml";
 import { parse } from "node-html-parser";
 
 export const modifyHtml = (html: string) => {
@@ -23,22 +23,14 @@ export const modifyHtml = (html: string) => {
   };
   removeChildNodeNoHaveValue(["span", "a"]);
 
-  // Remove clip style from all elements
-  const removeClipStyle = () => {
-    const allElements = body.querySelectorAll("*");
-    allElements.forEach((element) => {
-      const style = element.getAttribute("style");
-      if (style && style.includes("clip:")) {
-        const newStyle = style.replace(/clip:[^;]*;?/gi, "").trim();
-        if (newStyle) {
-          element.setAttribute("style", newStyle);
-        } else {
-          element.removeAttribute("style");
-        }
-      }
-    });
-  };
-  removeClipStyle();
+  // Lọc inline style (transform, line-height, letter-spacing, clip)
+  body.querySelectorAll("*").forEach((element) => {
+    const style = element.getAttribute("style");
+    if (!style) return;
+    const filtered = filterInlineStyle(style);
+    if (filtered === null) element.removeAttribute("style");
+    else element.setAttribute("style", filtered);
+  });
 
   // Check If One Page Has Width > Height, Add style to rotate page
   const awpageList = body.querySelectorAll(".awpage");
@@ -65,10 +57,7 @@ export const modifyHtml = (html: string) => {
 
   styleHead.innerHTML += "@page{margin:0;size:A4 portrait}";
   styleHead.innerHTML += landscape;
-  styleHead.innerHTML = styleHead.innerHTML.replace(
-    ".awpage { position: relative; border-top-color: black; border-top-style: solid; border-top-width: 1pt; border-right-color: black; border-right-style: solid; border-right-width: 1pt; border-bottom-color: black; border-bottom-style: solid; border-bottom-width: 1pt; border-left-color: black; border-left-style: solid; border-left-width: 1pt; margin-top: 10pt; margin-right: auto; margin-bottom: 10pt; margin-left: auto; overflow-x: hidden; overflow-y: hidden; }",
-    ".awpage { position:relative; margin:0 auto; overflow:hidden; }"
-  );
+  styleHead.innerHTML = rewriteAwpageRule(styleHead.innerHTML);
 
   styleHead.innerHTML = styleHead.innerHTML.replace(
     "@media print { body { margin-top: 0pt; margin-right: 0pt; margin-bottom: 0pt; margin-left: 0pt; padding-top: 0pt; padding-right: 0pt; padding-bottom: 0pt; padding-left: 0pt; }.awpage { page-break-after: always; margin-top: 0pt; margin-right: 0pt; margin-bottom: 0pt; margin-left: 0pt; padding-top: 0pt; padding-right: 0pt; padding-bottom: 0pt; padding-left: 0pt; } }",
@@ -91,5 +80,5 @@ export const modifyHtml = (html: string) => {
     }
   );
 
-  return pretty(modifiedHtml, { ocd: true });
+  return modifiedHtml;
 };
