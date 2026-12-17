@@ -118,6 +118,7 @@ export async function POST(request: NextRequest) {
       message: "Conversion successful",
       outputFilename,
       htmlContent: processed.htmlContent,
+      rawHtml: htmlContent,
       autoKeyReport: processed.autoKeyReport,
       inputFilename: filename,
     });
