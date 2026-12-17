@@ -1,3 +1,4 @@
+import fs from "fs";
 import rawRules from "../../../key_rules.json";
 import { COMPANIES, getTemplateKeys, type Company, type TemplateKey } from "@/lib/keyTemplate";
 import { normalize } from "@/lib/autoKey/normalize";
@@ -132,4 +133,10 @@ export function findKeyByStrippedName(label: string, company: Company, keys?: Te
   return hits.length === 1 ? hits[0].code : null;
 }
 
-export const rulesConfig: RulesConfig = validateRules(rawRules, codesByCompany);
+// AUTOKEY_RULES_PATH chỉ dùng cho script / test (vd. keys:mine --apply thử luật tạm ở process con);
+// không đặt biến này khi chạy app. Cả hai nguồn đều qua validateRules như nhau.
+const rulesSource: unknown = process.env.AUTOKEY_RULES_PATH
+  ? JSON.parse(fs.readFileSync(process.env.AUTOKEY_RULES_PATH, "utf8"))
+  : rawRules;
+
+export const rulesConfig: RulesConfig = validateRules(rulesSource, codesByCompany);

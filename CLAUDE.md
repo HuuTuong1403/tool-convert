@@ -32,6 +32,8 @@ npm run dev     # dev server
 npm run build   # build production
 npm run lint    # next lint (eslint next/core-web-vitals + next/typescript)
 npm test        # vitest run (test trong tests/, hàm DOM dùng jsdom)
+npm run eval    # chấm điểm tự gắn key trên mẫu đã lưu (--case, --ai [--yes], --json)
+npm run keys:mine # đề xuất luật từ mẫu đã chấm (--min N, --apply, --rules <path>)
 ```
 
 Cấu hình môi trường: `.env.local` cần `GROUPDOCS_CLIENT_ID` và `GROUPDOCS_CLIENT_SECRET` (xem `SETUP_API.md`). Tự gắn key bằng AI cần thêm `ANTHROPIC_API_KEY`; đặt `AUTOKEY_AI_ENABLED=false` để tắt AI (mặc định `true`, thiếu một trong hai thì chỉ chạy luật, `aiStatus: "disabled"`). Không commit `.env*`.
@@ -47,6 +49,7 @@ Lưu ý quan trọng:
   Khi sửa file này, cần test với file thật trong `uploads/`.
 - `modifyHtml.ts`, `autoKey/index.ts`, `autoKey/pipeline.ts` và `autoKey/aiSuggest.ts` chỉ dùng phía server (route handler). Client chỉ được import `autoKey/types`, `autoKey/strip` (editor dùng `stripAutoKeyMarks` khi xuất HTML) và `autoKey/normalize`.
 - Tự gắn key (`src/lib/autoKey/`): luật nằm ở `key_rules.json`, AI (`claude-sonnet-5-5`, gọi theo nhóm 30 chỗ trống, tắt thinking bằng `between_tools`) chỉ xử lý phần luật chưa nhận diện được. Convert không bao giờ thất bại vì `autoKey`: lỗi nào cũng quay về HTML của `modifyHtml`. Span được đánh dấu `data-autokey="rule|ai|unknown"` và phải bị gỡ khi xuất.
+- Chấm điểm tự gắn key (`src/lib/autoKey/eval/`: `cases.ts` lưu / nạp mẫu, `score.ts` chấm, `mine.ts` phân loại đề xuất luật, `applyCheck.ts` áp dụng có kiểm tra precision, `cost.ts` ước tính chi phí AI): nút lưu mẫu trong `HTMLEditor` gọi route `/api/eval-case`, ghi cặp raw / final vào `eval/cases/`; báo cáo vào `eval/reports/`. Thư mục `eval/` bị git-ignore (chứa tài liệu khách hàng), không commit. `npm run keys:mine --apply` ghi vào `key_rules.json`, chạy lại eval và tự khôi phục nếu lỗi hoặc precision giảm hơn 0.001. Biến `AUTOKEY_RULES_PATH` (đọc trong `config.ts`) chỉ dùng cho script / test để trỏ tới file luật tạm, không đặt khi chạy app.
 - Key template theo từng công ty (`acacy` | `spiral`): `keys/<company>.json` (mảng `{ code, name }`) sinh từ `Key_Acacy.xlsx` / `Key_Spiral.xlsx` bằng `npm run keys:build` (`scripts/build-keys.mjs`). Muốn đổi key thì sửa file Excel rồi chạy lại lệnh này. Lấy danh sách qua `getTemplateKeys(company)` trong `src/lib/keyTemplate.ts` (cùng `COMPANIES`, `Company`, `COMPANY_LABELS`, `isCompany`). `KEY_TEMPLATE` trong `src/lib/utils.ts` là bản cũ, hiện không còn chỗ nào dùng.
 - `/api/convert` và `/api/format-html` **bắt buộc** có `company`, thiếu hoặc sai thì trả 400 `{ error: "Vui lòng chọn công ty (acacy | spiral)" }` (riêng `formatOnly: true` không cần). `processHtml(raw, { isAppendix, company })`; `allowanceSynonyms` trong `key_rules.json` chia theo công ty. UI: `CompanySelect` (bắt buộc chọn, không có mặc định) và checkbox phụ lục chỉ hiện sau khi upload; ở chế độ HTML, nút gửi bị khoá đến khi chọn công ty.
 - Đơn vị: 1px = 0.75pt (`pxToPt` trong `src/lib/editorDom.ts`).
@@ -63,6 +66,8 @@ Lưu ý quan trọng:
 | `docs/superpowers/plans/2026-12-17-auto-key.md` | Plan triển khai tự gắn key |
 | `docs/superpowers/specs/2026-12-17-company-keys-toolbar-design.md` | Spec bộ key theo công ty và thay đổi toolbar |
 | `docs/superpowers/plans/2026-12-17-company-keys-toolbar.md` | Plan triển khai bộ key theo công ty và toolbar |
+| `docs/superpowers/specs/2026-12-17-autokey-eval-mining-design.md` | Spec chấm điểm tự gắn key và đề xuất luật |
+| `docs/superpowers/plans/2026-12-17-autokey-eval-mining.md` | Plan triển khai chấm điểm và đề xuất luật |
 | `docs/superpowers/specs/` | **Spec / design** tạo bởi superpowers (brainstorming) |
 | `docs/superpowers/plans/` | **Implementation plan** tạo bởi superpowers (writing-plans) |
 | `.agents/skills/`, `.claude/skills/` | Skill dùng cho dự án: `frontend-design`, `vercel-react-best-practices` |
