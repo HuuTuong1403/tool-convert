@@ -282,12 +282,17 @@ const DATE_BLANK = String.raw`(?:[….]+|\[[\s….]*\])`;
 const DATE_PHRASE = String.raw`[^\d«»\[\]…,.;:]{1,24}?`;
 const DATE_FIELD = String.raw`«[^«»]*»`;
 
+// Cả ba giá trị đều là chỗ trống: chấp nhận mất khoảng trắng (GroupDocs có thể dính "ngày[…]tháng[…]năm[…]").
+const DMY_BLANK_RE = new RegExp(
+  String.raw`ngay\s*(${DATE_BLANK})\s*thang\s*(${DATE_BLANK})\s*nam\s*(${DATE_BLANK})(?=\s*(?:[,.;]|$))`,
+  "gd",
+);
 const DMY_RE = new RegExp(
   String.raw`\bngay\s+(${DATE_BLANK}|${DATE_PHRASE})\s+thang\s+(${DATE_BLANK}|${DATE_PHRASE})\s+nam\s+(${DATE_BLANK}|${DATE_PHRASE})(?=\s*(?:[,.;]|$))`,
   "gd",
 );
 const RANGE_RE = new RegExp(
-  String.raw`\btu\s+ngay\s*:?\s*(${DATE_BLANK}|${DATE_FIELD})\s+den\s+ngay\s*:?\s*(${DATE_BLANK}|${DATE_FIELD})`,
+  String.raw`\btu\s*ngay\s*:?\s*(${DATE_BLANK}|${DATE_FIELD})\s*den\s*ngay\s*:?\s*(${DATE_BLANK}|${DATE_FIELD})`,
   "gd",
 );
 
@@ -320,6 +325,7 @@ const dateLayer: Layer = {
       );
     };
 
+    for (const m of norm.matchAll(DMY_BLANK_RE)) emit(m as RegExpExecArray, ["Insal_Date_Day", "Insal_Date_Month", "Insal_Date_Year"]);
     for (const m of norm.matchAll(DMY_RE)) emit(m as RegExpExecArray, ["Insal_Date_Day", "Insal_Date_Month", "Insal_Date_Year"]);
 
     const probation = config.contextRules.probationLineKeywords.some((k) => norm.includes(k));
@@ -348,7 +354,8 @@ const BLANK_SLOT = /^(?:[….]+|\[\s*[….]*\s*\])$/;
 const allowanceLayer: Layer = {
   name: "allowance",
   supersedesUnknown: true,
-  run({ line, config, isFree }) {
+  run(ctx) {
+    const { line, config, isFree } = ctx;
     const text = line.text;
     const unit = /[đĐ]ồng\s*\//i.exec(text);
     const colon = text.indexOf(":");
@@ -363,7 +370,11 @@ const allowanceLayer: Layer = {
     const end = slot === "" ? start : start + slot.length;
     if (!isFree(start, end)) return [];
 
-    const key = resolveAllowance(text.slice(0, colon), config);
+    // Nhãn lương (Mức lương chính, Lương cơ bản…) trên dòng có "đồng/" vẫn là key của nhãn,
+    // trừ Emp_Phone (nhãn "Điện thoại" của phụ cấp "Tiền điện thoại" không phải số điện thoại).
+    const rawLabel = text.slice(0, colon);
+    const labelKey = matchConfigLabel(labelName(rawLabel), rawLabel, ctx, false);
+    const key = labelKey && labelKey !== "Emp_Phone" ? labelKey : resolveAllowance(rawLabel, config);
     return [
       {
         lineIndex: line.index,

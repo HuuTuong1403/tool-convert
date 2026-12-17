@@ -90,4 +90,13 @@ describe("runRules: nhãn + chỗ trống", () => {
     expect(k(doc(["Điều 1:"], ["-Chứcvụ: […]"]))).toEqual(["Insal_Position"]);
     expect(k(doc(["-Dựánlàm: […]"]))).toEqual([]);
   });
+  it("nhãn lương trên dòng có đồng/ vẫn là Insal_Contract_Salary", () => {
+    expect(k(doc(["3.1 Mức lương chính:", "……………", "đồng/tháng"]))).toEqual(["Insal_Contract_Salary"]);
+    expect(k(doc(["Lương cơ bản: […] đồng/tháng"]))).toEqual(["Insal_Contract_Salary"]);
+  });
+
+  it("phụ cấp Tiền điện thoại vẫn là Value_2, Điện thoại không thành Emp_Phone", () => {
+    expect(k(doc(["Tiền điện thoại : …… đồng/tháng"]))).toEqual(["Insal_Contract_Value_2"]);
+    expect(k(doc(["Điện thoại: …… đồng/tháng"]))).not.toContain("Emp_Phone");
+  });
 });
