@@ -14,7 +14,7 @@ export function HoldButton({ action, ...props }: HoldButtonProps) {
   const actionRef = React.useRef(action);
   React.useEffect(() => {
     actionRef.current = action;
-  });
+  }, [action]);
 
   const hold = React.useMemo(
     () => createHoldRepeat(() => actionRef.current()),
@@ -33,8 +33,10 @@ export function HoldButton({ action, ...props }: HoldButtonProps) {
   return (
     <Button
       {...props}
+      // Giữ selection trong preview (cùng kiểu keepSelection)
+      onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => {
-        e.preventDefault();
+        if (e.button !== 0) return;
         hold.start();
       }}
       onPointerUp={hold.stop}

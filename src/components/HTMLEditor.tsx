@@ -732,45 +732,43 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
 
     if (!targetElement) return false;
 
-    {
-      // Lưu background cũ
-      const originalBackground = "transparent";
+    // Lưu background cũ
+    const originalBackground = "transparent";
 
-      // Lấy giá trị width hiện tại, nếu chưa set thì đo từ chính thẻ đó
-      const currentWidth =
-        parseFloat(targetElement.style.width) ||
-        Math.round(targetElement.getBoundingClientRect().width * 0.75);
+    // Lấy giá trị width hiện tại, nếu chưa set thì đo từ chính thẻ đó
+    const currentWidth =
+      parseFloat(targetElement.style.width) ||
+      Math.round(targetElement.getBoundingClientRect().width * 0.75);
 
-      const newWidth =
-        direction === "increase"
-          ? currentWidth + step
-          : Math.max(50, currentWidth - step); // Minimum width 50pt
+    const newWidth =
+      direction === "increase"
+        ? currentWidth + step
+        : Math.max(50, currentWidth - step); // Minimum width 50pt
 
-      targetElement.style.width = `${newWidth}pt`;
-      targetElement.style.whiteSpace = "pre-line";
-      targetElement.style.lineHeight = "1.2";
-      if (targetElement.tagName === "SPAN") {
-        targetElement.style.display = "inline-block";
-      }
-
-      // Thêm background mờ tạm thời với màu khác nhau tùy theo hướng
-      const backgroundColor =
-        direction === "increase"
-          ? "rgba(34, 197, 94, 0.15)" // Xanh lá nhạt cho tăng
-          : "rgba(239, 68, 68, 0.15)"; // Đỏ nhạt cho giảm
-
-      targetElement.style.backgroundColor = backgroundColor;
-      targetElement.style.transition = "background-color 0.2s ease";
-
-      // Xóa background sau 1 giây
-      setTimeout(() => {
-        targetElement.style.backgroundColor = originalBackground;
-        // Xóa transition sau khi hoàn thành
-        setTimeout(() => {
-          targetElement.style.transition = "";
-        }, 200);
-      }, 1000);
+    targetElement.style.width = `${newWidth}pt`;
+    targetElement.style.whiteSpace = "pre-line";
+    targetElement.style.lineHeight = "1.2";
+    if (targetElement.tagName === "SPAN") {
+      targetElement.style.display = "inline-block";
     }
+
+    // Thêm background mờ tạm thời với màu khác nhau tùy theo hướng
+    const backgroundColor =
+      direction === "increase"
+        ? "rgba(34, 197, 94, 0.15)" // Xanh lá nhạt cho tăng
+        : "rgba(239, 68, 68, 0.15)"; // Đỏ nhạt cho giảm
+
+    targetElement.style.backgroundColor = backgroundColor;
+    targetElement.style.transition = "background-color 0.2s ease";
+
+    // Xóa background sau 1 giây
+    setTimeout(() => {
+      targetElement.style.backgroundColor = originalBackground;
+      // Xóa transition sau khi hoàn thành
+      setTimeout(() => {
+        targetElement.style.transition = "";
+      }, 200);
+    }, 1000);
   };
 
   const handleMergeSpans = () => {
