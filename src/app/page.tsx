@@ -37,6 +37,9 @@ export default function Home() {
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
     company?: Company | null;
+    rawHtml?: string;
+    isAppendix?: boolean;
+    sourceName?: string;
   } | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [isAppendix, setIsAppendix] = useState(false);
@@ -68,12 +71,16 @@ export default function Home() {
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
     company: Company;
+    rawHtml?: string;
   }) => {
     setHtmlData({
       htmlContent: data.htmlContent,
       outputFilename: data.outputFilename,
       autoKeyReport: data.autoKeyReport ?? null,
       company: data.company,
+      rawHtml: data.rawHtml,
+      isAppendix,
+      sourceName: uploadedFile?.originalName,
     });
     showAlert("success", "Chuyển đổi thành công!");
   };
@@ -139,6 +146,9 @@ export default function Home() {
         outputFilename,
         autoKeyReport: data.autoKeyReport ?? null,
         company: submitCompany,
+        rawHtml: data.rawHtml,
+        isAppendix,
+        sourceName: "html-input",
       });
       showAlert("success", "HTML đã được tải và định dạng thành công!");
     } catch {

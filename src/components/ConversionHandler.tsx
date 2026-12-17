@@ -22,6 +22,7 @@ interface ConversionHandlerProps {
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
     company: Company;
+    rawHtml?: string;
   }) => void;
   onConversionError: (error: string) => void;
 }

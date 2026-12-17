@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Download,
+  FlaskConical,
   Trash2,
   Save,
   Copy,
@@ -67,6 +68,9 @@ interface HTMLEditorProps {
     outputFilename: string;
     autoKeyReport?: AutoKeyReport | null;
     company?: Company | null;
+    rawHtml?: string;
+    isAppendix?: boolean;
+    sourceName?: string;
   } | null;
   onDelete: () => void;
   onSave: (newContent: string) => void;
@@ -474,6 +478,40 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  // Lưu HTML gốc + HTML đã sửa làm mẫu chấm điểm (eval case)
+  const handleSaveEvalCase = async () => {
+    if (!htmlData?.rawHtml || !htmlData.company) return;
+    const html = getLatestHtml();
+    const unknownCount = (html.match(/data-autokey="unknown"/g) ?? []).length;
+    if (
+      unknownCount > 0 &&
+      !confirm(`Còn ${unknownCount} chỗ chưa gắn key, vẫn lưu?`)
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch("/api/eval-case", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rawHtml: htmlData.rawHtml,
+          finalHtml: stripAutoKeyMarks(html),
+          company: htmlData.company,
+          isAppendix: htmlData.isAppendix ?? false,
+          sourceName: htmlData.sourceName ?? htmlData.outputFilename,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`Đã lưu mẫu: ${data.dir}`);
+      } else {
+        alert(data.error ?? "Không lưu được mẫu");
+      }
+    } catch {
+      alert("Không lưu được mẫu");
+    }
   };
 
   const handleCopyToClipboard = async () => {
@@ -1621,6 +1659,19 @@ export function HTMLEditor({ htmlData, onDelete, onSave }: HTMLEditorProps) {
               <Button variant="outline" onClick={handleDownload}>
                 <Download className="h-4 w-4 mr-1" />
                 Download
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleSaveEvalCase}
+                disabled={!htmlData?.rawHtml || !htmlData?.company}
+                title={
+                  !htmlData?.rawHtml || !htmlData?.company
+                    ? "Chỉ lưu được mẫu vừa convert hoặc vừa nhập HTML"
+                    : undefined
+                }
+              >
+                <FlaskConical className="h-4 w-4 mr-1" />
+                Lưu làm mẫu chấm điểm
               </Button>
             </>
           ) : isPreviewEditing ? (
