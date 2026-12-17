@@ -64,9 +64,9 @@ export async function autoKey(
       );
       const key = result.keys.get(b.id);
       if (!key) {
-        // AI chạy được nhưng không có key hợp lệ: đánh dấu unknown để người dùng rà lại (§4.5).
+        // Không có key (AI không trả, lỗi hay bị tắt): đánh dấu unknown để người dùng rà lại (§4.5).
         // Chỗ trống rỗng sau ":" thì bỏ qua, tránh biến tiêu đề như "Điều 1:" thành "[?]".
-        if (result.status === "ok" && idx < 0 && b.original !== "") {
+        if (idx < 0 && b.original !== "") {
           next.push({
             lineIndex: b.lineIndex,
             start: b.start,

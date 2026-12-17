@@ -48,9 +48,25 @@ describe("autoKey với AI (mock)", () => {
     expect(r.html).not.toContain("data-autokey");
   });
 
-  it("AI skipped: không đánh dấu blank nào", async () => {
+  it("AI skipped: blank có chữ vẫn được đánh dấu unknown", async () => {
     const bad = { messages: { parse: vi.fn().mockRejectedValue(new Error("x")) } } as any;
     const r = await autoKey(html, { aiOptions: { env, client: bad } });
-    expect(r.report.unknown).toBe(1); // chỉ «Xyz» của luật
+    expect(r.report).toMatchObject({ unknown: 2, aiStatus: "skipped" });
+  });
+
+  it("AI disabled (thiếu key): blank có chữ được đánh dấu, blank rỗng thì không", async () => {
+    const r = await autoKey(html + `<div class="awdiv"><span class="awspan">Điều 1:</span></div>`, {
+      aiOptions: { env: {} },
+    });
+    expect(r.report).toMatchObject({ unknown: 2, aiStatus: "disabled" });
+    expect(r.html).toContain(`<span data-autokey="unknown">[…]</span>`);
+  });
+
+  it("AI trả key _New: không nhận, blank thành unknown", async () => {
+    const r = await autoKey(html, {
+      aiOptions: { env, client: client([{ id: "b0", key: "Insal_Position_New" }, { id: "b1", key: "Insal_Position_New" }]) },
+    });
+    expect(r.report).toMatchObject({ ai: 0, unknown: 2, aiStatus: "ok" });
+    expect(r.html).not.toContain("Insal_Position_New");
   });
 });
