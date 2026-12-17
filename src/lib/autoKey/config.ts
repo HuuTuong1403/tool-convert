@@ -37,6 +37,11 @@ export function isValidKey(key: string): boolean {
   return false;
 }
 
+// Chỉ key có trong key_template.json (không gồm _New): dùng để lọc đầu ra AI.
+export function isTemplateKey(key: string): boolean {
+  return templateCodes.has(key);
+}
+
 export function templateKeyList(): { code: string; name: string }[] {
   return templateKeys.map((k) => ({ code: k.code, name: k.name }));
 }

@@ -100,9 +100,6 @@ AUTOKEY_AI_ENABLED=true
 - `ANTHROPIC_API_KEY`: API key của Claude. Thiếu key thì AI bị tắt (`disabled`).
 - `AUTOKEY_AI_ENABLED`: mặc định `true`. Đặt khác `true` (ví dụ `false`) để tắt AI.
 
-Cách lấy key:
+Cách lấy key: tạo API key trên Claude Console (https://console.anthropic.com) rồi dán vào `.env.local` (app bắt buộc có `ANTHROPIC_API_KEY` trong môi trường).
 
-1. Chạy `ant auth login`, hoặc
-2. Tạo API key trên Claude Console (https://console.anthropic.com) rồi dán vào `.env.local`.
-
-Lưu ý: chỉ gửi các dòng có chỗ trống của template (không chứa dữ liệu cá nhân thật). Không commit `.env.local`.
+Lưu ý: chỉ gửi các dòng có chỗ trống và một dòng trước/sau; có thể kèm thông tin bên sử dụng lao động có trong mẫu. Không commit `.env.local`.
